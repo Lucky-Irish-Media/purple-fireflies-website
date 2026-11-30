@@ -211,6 +211,15 @@ export interface DriverVolunteerWithParticipant extends DriverVolunteer {
   participant_driver_liability: number;
   participant_driver_status: "active" | "inactive";
   participant_waiver_signed_at: string | null;
+  participant_address1: string;
+  participant_address2: string | null;
+  participant_city: string;
+  participant_state: string;
+  participant_zip_code: string;
+  participant_contact_method: string;
+  participant_internal_notes: string | null;
+  participant_created_at: string;
+  participant_updated_at: string;
 }
 
 export interface VolunteerDelivery {

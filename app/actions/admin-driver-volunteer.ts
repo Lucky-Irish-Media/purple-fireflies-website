@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { verifySession } from "@/app/lib/dal";
-import { createDriverVolunteer, updateDriverVolunteer, getDriverVolunteers, getDriverById, getDriverVolunteersByParticipantAndDate, getParticipantByEmail, createParticipant, updateParticipant, updateDriverBag, updateDriverParticipantStatus } from "@/app/lib/db";
+import { createDriverVolunteer, updateDriverVolunteer, getDriverVolunteers, getDriverById, getDriverVolunteersByParticipantAndDate, getParticipantByEmail, createParticipant, updateParticipant, updateDriverBag, updateDriverParticipantStatus, getWaiverSignatureByParticipantId } from "@/app/lib/db";
+import type { WaiverSignature } from "@/app/lib/db";
 import type { DriverVolunteerWithParticipant } from "@/app/lib/definitions";
 
 const phoneRegex = /^(\+1[-\s.]?)?\(?\d{3}\)?[-\s.]?\d{3}[-\s.]?\d{4}$/;
@@ -66,11 +67,13 @@ export async function updateDriverVolunteerAction(
         name: data.name,
         email: data.email,
         phone: data.phone,
-        address1: "",
-        city: "",
-        state: "OH",
-        zipCode: "",
-        contactMethod: "call",
+        address1: participant.address1 || "",
+        address2: participant.address2 || undefined,
+        city: participant.city || "",
+        state: participant.state || "OH",
+        zipCode: participant.zip_code || "",
+        contactMethod: (participant.contact_method as "call" | "text" | "email") || "call",
+        internalNotes: participant.internal_notes || undefined,
       }, { actor: session.email, source: "admin_driver_volunteer_update" });
     } else {
       participant = await createParticipant({
@@ -133,11 +136,13 @@ export async function createDriverVolunteerAction(
         name: data.name,
         email: data.email,
         phone: data.phone,
-        address1: "",
-        city: "",
-        state: "OH",
-        zipCode: "",
-        contactMethod: "call",
+        address1: participant.address1 || "",
+        address2: participant.address2 || undefined,
+        city: participant.city || "",
+        state: participant.state || "OH",
+        zipCode: participant.zip_code || "",
+        contactMethod: (participant.contact_method as "call" | "text" | "email") || "call",
+        internalNotes: participant.internal_notes || undefined,
       }, { actor: session.email, source: "admin_driver_volunteer_create" });
     } else {
       participant = await createParticipant({
@@ -264,4 +269,69 @@ export async function updateDriverStatusAction(formData: FormData): Promise<{ su
     console.error("updateDriverStatus action error:", e);
     return { success: false, message: "Failed to update driver status." };
   }
+}
+
+export async function updateDriverParticipantInfoAction(
+  _prevState: AdminDriverVolunteerActionState,
+  formData: FormData,
+): Promise<AdminDriverVolunteerActionState> {
+  try {
+    const session = await verifySession();
+
+    const participantId = Number(formData.get("participantId"));
+    if (!participantId) {
+      return { message: "Invalid participant." };
+    }
+
+    const phoneRegex = /^(\+1[-\s.]?)?\(?\d{3}\)?[-\s.]?\d{3}[-\s.]?\d{4}$/;
+    const name = String(formData.get("name") || "").trim();
+    const email = String(formData.get("email") || "").trim();
+    const phone = String(formData.get("phone") || "").trim();
+    if (!name) return { errors: { name: ["Name is required."] } };
+    if (!email) return { errors: { email: ["Email is required."] } };
+    if (!phoneRegex.test(phone)) return { errors: { phone: ["Please enter a valid phone number."] } };
+
+    const address1 = String(formData.get("address1") || "").trim();
+    const address2 = String(formData.get("address2") || "").trim();
+    const city = String(formData.get("city") || "").trim();
+    const state = String(formData.get("state") || "OH").trim() || "OH";
+    const zipCode = String(formData.get("zipCode") || "").trim();
+    const contactMethod = (String(formData.get("contactMethod") || "call").trim() || "call") as "call" | "text" | "email";
+    const internalNotes = String(formData.get("internalNotes") || "").trim();
+    const bagNumber = String(formData.get("bagNumber") || "").trim();
+    const driverStatus = (String(formData.get("driverStatus") || "active").trim() === "inactive" ? "inactive" : "active") as "active" | "inactive";
+    const driverLiability = formData.get("driverLiability") === "on" ? 1 : 0;
+
+    await updateParticipant(participantId, {
+      name,
+      email,
+      phone,
+      address1,
+      address2: address2 || undefined,
+      city,
+      state,
+      zipCode,
+      contactMethod,
+      internalNotes: internalNotes || undefined,
+    }, { actor: session.email, source: "admin_driver_participant_info" });
+
+    await updateDriverBag(participantId, bagNumber ? bagNumber : null);
+
+    await updateDriverParticipantStatus(participantId, {
+      driver_status: driverStatus,
+      driver_liability: driverLiability,
+    });
+
+    const volunteers = await getDriverVolunteers();
+    revalidatePath("/admin/programs/meal-delivery");
+    return { message: "Volunteer info updated successfully.", volunteers };
+  } catch (e) {
+    console.error("updateDriverParticipantInfo action error:", e);
+    return { message: "Failed to update volunteer info. Please try again." };
+  }
+}
+
+export async function getDriverWaiverSignatureAction(participantId: number): Promise<WaiverSignature | null> {
+  await verifySession();
+  return getWaiverSignatureByParticipantId(participantId);
 }
