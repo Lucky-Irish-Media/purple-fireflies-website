@@ -1646,8 +1646,8 @@ export async function createAnimal(data: AnimalInput): Promise<Animal> {
   const db = await getDB();
   const result = await db
     .prepare(
-      `INSERT INTO animals (slug, name, species, breed, age_text, sex, tagline, bio, story, needs_json, goal_cents, gb_campaign_code, gb_campaign_url, status, is_published, owner_consent_at, owner_consent_note, sort_order)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO animals (slug, name, species, breed, age_text, sex, tagline, bio, story, needs_json, goal_cents, gb_campaign_code, gb_campaign_url, status, is_published, is_adoptable, owner_consent_at, owner_consent_note, sort_order)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        RETURNING *`
     )
     .bind(
@@ -1666,6 +1666,7 @@ export async function createAnimal(data: AnimalInput): Promise<Animal> {
       data.gb_campaign_url || null,
       data.status || "draft",
       data.is_published ? 1 : 0,
+      data.is_adoptable ? 1 : 0,
       data.owner_consent_at || null,
       data.owner_consent_note || null,
       data.sort_order ?? 0
@@ -1682,7 +1683,7 @@ export async function updateAnimal(id: number, data: AnimalInput): Promise<Anima
   const result = await db
     .prepare(
       `UPDATE animals
-       SET slug = ?, name = ?, species = ?, breed = ?, age_text = ?, sex = ?, tagline = ?, bio = ?, story = ?, needs_json = ?, goal_cents = ?, gb_campaign_code = ?, gb_campaign_url = ?, status = ?, is_published = ?, owner_consent_at = ?, owner_consent_note = ?, sort_order = ?, updated_at = datetime('now')
+       SET slug = ?, name = ?, species = ?, breed = ?, age_text = ?, sex = ?, tagline = ?, bio = ?, story = ?, needs_json = ?, goal_cents = ?, gb_campaign_code = ?, gb_campaign_url = ?, status = ?, is_published = ?, is_adoptable = ?, owner_consent_at = ?, owner_consent_note = ?, sort_order = ?, updated_at = datetime('now')
        WHERE id = ?
        RETURNING *`
     )
@@ -1702,6 +1703,7 @@ export async function updateAnimal(id: number, data: AnimalInput): Promise<Anima
       data.gb_campaign_url || null,
       data.status || "draft",
       data.is_published ? 1 : 0,
+      data.is_adoptable ? 1 : 0,
       data.owner_consent_at || null,
       data.owner_consent_note || null,
       data.sort_order ?? 0,
