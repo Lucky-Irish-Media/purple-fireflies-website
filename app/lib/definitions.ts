@@ -564,6 +564,7 @@ export const AnimalSchema = z.object({
   gb_campaign_url: z.union([z.string().url({ message: "Please enter a valid URL." }), z.literal("")]).optional(),
   status: z.enum(ANIMAL_STATUS_VALUES).default("draft"),
   is_published: booleanField.default(false),
+  is_adoptable: booleanField.default(false),
   owner_consent_at: z.string().optional(),
   owner_consent_note: z.string().optional(),
   sort_order: z.coerce.number().int().default(0),
@@ -604,6 +605,7 @@ export interface Animal {
   gb_synced_at: string | null;
   status: AnimalStatus;
   is_published: number;
+  is_adoptable: number;
   owner_consent_at: string | null;
   owner_consent_note: string | null;
   sort_order: number;
@@ -854,6 +856,7 @@ export interface AnimalInput {
   gb_campaign_url?: string | null;
   status?: AnimalStatus;
   is_published?: boolean;
+  is_adoptable?: boolean;
   owner_consent_at?: string | null;
   owner_consent_note?: string | null;
   sort_order?: number;

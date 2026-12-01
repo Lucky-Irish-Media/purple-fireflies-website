@@ -51,9 +51,18 @@ function PetCard({ animal }: { animal: AnimalWithPhotos }) {
       }}
     >
       <div
-        className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden"
+        className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden"
         style={{ background: "rgba(124,58,237,0.08)" }}
       >
+        {animal.is_adoptable === 1 ? (
+          <span
+            className="absolute left-3 top-3 z-10 inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide shadow-sm"
+            style={{ background: "#DCFCE7", color: "#166534" }}
+          >
+            <span aria-hidden="true">♥</span>
+            Adoptable
+          </span>
+        ) : null}
         {cover ? (
           <img
             src={`/api/media/${cover.photo_key}`}

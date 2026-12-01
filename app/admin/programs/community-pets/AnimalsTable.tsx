@@ -536,7 +536,7 @@ function AnimalFormFields({
         </div>
       </fieldset>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
           <label htmlFor="status" className={labelClass}>
             Status
@@ -568,6 +568,22 @@ function AnimalFormFields({
           </label>
           <p className="mt-1 text-xs text-text-secondary">
             Publishing needs a consent date and a Givebutter campaign code.
+          </p>
+        </div>
+
+        <div className="flex flex-col justify-end">
+          <label className="flex items-center gap-2 text-sm text-foreground">
+            <input
+              type="checkbox"
+              name="is_adoptable"
+              value="on"
+              defaultChecked={animal?.is_adoptable === 1}
+              className="h-4 w-4 rounded border-primary/20"
+            />
+            Adoptable
+          </label>
+          <p className="mt-1 text-xs text-text-secondary">
+            Shows an Adoptable badge on the public pet card and profile.
           </p>
         </div>
       </div>

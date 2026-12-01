@@ -156,6 +156,18 @@ function StatusPill({ status }: { status: AnimalStatus }) {
   );
 }
 
+function AdoptablePill() {
+  return (
+    <span
+      className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide"
+      style={{ background: "#DCFCE7", color: "#166534" }}
+    >
+      <span aria-hidden="true">♥</span>
+      Adoptable
+    </span>
+  );
+}
+
 interface SponsorBlockProps {
   name: string;
   status: AnimalStatus;
@@ -368,6 +380,7 @@ export default async function CommunityPetPage({ params }: AnimalPageProps) {
                 {animal.species}
               </span>
               <StatusPill status={animal.status} />
+              {animal.is_adoptable === 1 ? <AdoptablePill /> : null}
             </div>
             <h1 className="mt-3 text-4xl font-bold leading-tight tracking-tight text-white sm:text-5xl">
               {animal.name}
