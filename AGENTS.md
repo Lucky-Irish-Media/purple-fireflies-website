@@ -37,6 +37,21 @@ This version has breaking changes - APIs, conventions, and file structure may al
   - `tracker-research` - document external services and investigations
 - Status is one of `todo`, `in-progress`, `done`, `cancelled` - never `planned` or `on hold`. Set the feature `status` to `todo` when planning starts, `in-progress` when work begins, and `done` when merged to `main`
 - If a feature was built without a tracker note, create the note retroactively as part of completing it
+
+## Definition of Done
+
+A change is not done until the tracker says so. Run this checklist before opening a PR (the `deploy-the-squirrel` skill blocks on it) and confirm it after the merge lands on `main` (the `bury-the-acorn` skill ends with it):
+
+- A feature note exists in `Features/` (PascalCase) and a task note exists in `Tasks/` (Capital-kebab) for the work. No exceptions for "small" changes - a one-line fix is still a task note.
+- Feature `status` is `in-progress` while on the branch and `done` once merged. Task `status` matches the branch state.
+- Every acceptance criterion is either ticked `[x]` or reworded to match what actually shipped. Criteria are verifiable, not "works well".
+- `## Implementation Notes` records what shipped, not what was planned: PR number, squash commit, migration impact (none / which files / applied where), and any divergence from the plan.
+- `README.md` reflects user-facing changes.
+- `## Relevant Files` lists real paths that still exist.
+- The MOC has a `## Recent Changes` entry for the ship and `updated:` is bumped to the ship date.
+- The tracker linter is clean: `node ~/.opencode/skills/tracker-standard/scripts/check-tracker.js --project purple-fireflies-website --report --links` (0 errors, 0 warnings).
+
+Do not open a PR for code that has no tracker note. If work ships without one, the next change that touches it must create the note retroactively, and the MOC entry must say so.
 <!-- END:project-tracking-rules -->
 
 # Writing Style
