@@ -100,6 +100,17 @@ function cadenceLabel(cadence: string): string {
   return cadence.replace(/_/g, " ");
 }
 
+function formatExpenseDate(date: string | null): string | null {
+  if (!date) return null;
+  const parsed = new Date(`${date}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return date;
+  return parsed.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
 function PetGallery({ animal }: { animal: AnimalWithPhotos }) {
   const [cover, ...rest] = animal.photos;
 
@@ -463,6 +474,73 @@ export default async function CommunityPetPage({ params }: AnimalPageProps) {
                   </span>
                   <span className="text-sm font-semibold text-foreground">
                     {formatCents(needsTotalCents)}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <h2 className="mb-3 mt-10 text-2xl font-bold text-foreground">
+              Expenses paid from the fund
+            </h2>
+            <p className="mb-4 text-base leading-relaxed text-text-secondary">
+              These are expenses recorded for {animal.name}. Donor names are never
+              published.
+            </p>
+            {expenses.length === 0 ? (
+              <p className="text-base leading-relaxed text-text-secondary">
+                No expenses have been recorded yet.
+              </p>
+            ) : (
+              <div
+                className="overflow-hidden rounded-xl"
+                style={{ border: "1px solid rgba(124,58,237,0.12)" }}
+              >
+                {expenses.map((expense, index) => {
+                  const spentOn = formatExpenseDate(expense.spent_on);
+                  const details = [expense.vendor, spentOn]
+                    .filter((value): value is string => Boolean(value))
+                    .join(" · ");
+                  return (
+                    <div
+                      key={expense.id}
+                      className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3"
+                      style={{
+                        borderTop:
+                          index === 0
+                            ? undefined
+                            : "1px solid rgba(124,58,237,0.1)",
+                        background:
+                          index % 2 === 0 ? "#fff" : "rgba(124,58,237,0.03)",
+                      }}
+                    >
+                      <div>
+                        <div className="text-base font-medium text-foreground">
+                          {expense.label}
+                        </div>
+                        {details ? (
+                          <div className="text-sm text-text-secondary">
+                            {details}
+                          </div>
+                        ) : null}
+                      </div>
+                      <span className="text-sm font-semibold text-foreground">
+                        {formatCents(expense.amount_cents)}
+                      </span>
+                    </div>
+                  );
+                })}
+                <div
+                  className="flex items-baseline justify-between px-4 py-3"
+                  style={{
+                    borderTop: "1px solid rgba(124,58,237,0.12)",
+                    background: "rgba(124,58,237,0.06)",
+                  }}
+                >
+                  <span className="text-sm font-semibold text-foreground">
+                    Total spent
+                  </span>
+                  <span className="text-sm font-semibold text-foreground">
+                    {formatCents(spentCents)}
                   </span>
                 </div>
               </div>
