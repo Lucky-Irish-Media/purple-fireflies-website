@@ -6,7 +6,7 @@ import {
   getTaxStatusCopy,
 } from "@/app/lib/community-pets-config";
 import { readEnvVar } from "@/app/lib/env";
-import { normalizeQuillLists } from "@/app/lib/html";
+import { absolutizeHtmlUrls, getSiteUrl, normalizeQuillLists } from "@/app/lib/html";
 
 export async function sendMealSignupConfirmation(signups: MealSignup[], participant: Participant, waitlistedDates?: string[]): Promise<void> {
   if (signups.length === 0 && (!waitlistedDates || waitlistedDates.length === 0)) return;
@@ -455,7 +455,7 @@ async function getNewsletterFrom(): Promise<string> {
 }
 
 export async function sendNewsletterConfirmation(email: string, name: string | null, confirmToken: string): Promise<void> {
-  const link = `https://purplefireflies.org/newsletters/confirm?token=${confirmToken}`;
+  const link = `${getSiteUrl()}/newsletters/confirm?token=${confirmToken}`;
   const subject = "Confirm your Purple Fireflies newsletter subscription";
   const text = `Hi${name ? " " + name : ""},
 
@@ -489,17 +489,26 @@ Purple Fireflies`;
   await sendEmail({ to: email, subject, text, html, from: await getNewsletterFrom() });
 }
 
-function buildNewsletterHtml(subject: string, normalizedBody: string, unsubLink: string): string {
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function buildNewsletterHtml(subject: string, htmlBody: string, unsubLink: string): string {
   return `<!DOCTYPE html>
 <html>
 <head><meta charset="utf-8"></head>
 <body style="margin:0;padding:0;font-family:Arial,sans-serif;background-color:#f9fafb;">
   <div style="max-width:640px;margin:20px auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;">
     <div style="background-color:#6b21a8;padding:16px 24px;">
-      <h1 style="margin:0;color:#ffffff;font-size:18px;font-weight:600;">${subject}</h1>
+      <h1 style="margin:0;color:#ffffff;font-size:18px;font-weight:600;">${escapeHtml(subject)}</h1>
     </div>
     <div style="padding:24px;font-size:14px;color:#374151;line-height:1.6;">
-      ${normalizedBody}
+      ${htmlBody}
     </div>
     <div style="padding:16px 24px;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;">
       <p style="margin:0;">You are receiving this because you subscribed to the Purple Fireflies newsletter.</p>
@@ -510,8 +519,23 @@ function buildNewsletterHtml(subject: string, normalizedBody: string, unsubLink:
 </html>`;
 }
 
-function buildNewsletterText(subject: string, normalizedBody: string, unsubLink: string): string {
-  return `${subject}\n\n${normalizedBody.replace(/<[^>]+>/g, "")}\n\nUnsubscribe: ${unsubLink}`;
+function buildNewsletterText(subject: string, htmlBody: string, unsubLink: string): string {
+  const plain = htmlBody
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/p>/gi, "\n\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .trim();
+  return `${subject}\n\n${plain}\n\nUnsubscribe: ${unsubLink}`;
+}
+
+function prepareNewsletterBody(htmlBody: string): string {
+  return absolutizeHtmlUrls(normalizeQuillLists(htmlBody), getSiteUrl());
 }
 
 export async function sendNewsletterIssue(params: {
@@ -520,10 +544,11 @@ export async function sendNewsletterIssue(params: {
   htmlBody: string;
   unsubscribeToken: string;
 }): Promise<void> {
-  const unsubLink = `https://purplefireflies.org/newsletters/unsubscribe?token=${params.unsubscribeToken}`;
-  const normalized = normalizeQuillLists(params.htmlBody);
-  const html = buildNewsletterHtml(params.subject, normalized, unsubLink);
-  const text = buildNewsletterText(params.subject, normalized, unsubLink);
+  const siteUrl = getSiteUrl();
+  const unsubLink = `${siteUrl}/newsletters/unsubscribe?token=${params.unsubscribeToken}`;
+  const body = prepareNewsletterBody(params.htmlBody);
+  const html = buildNewsletterHtml(params.subject, body, unsubLink);
+  const text = buildNewsletterText(params.subject, body, unsubLink);
   await sendEmail({ to: params.to, subject: params.subject, text, html, from: await getNewsletterFrom() });
 }
 
@@ -548,15 +573,16 @@ export async function sendNewsletterIssuesBatch(
     return { sentCount: items.length, errors, failedEmails: [] };
   }
 
+  const siteUrl = getSiteUrl();
   const payloads = items.map((item) => {
-    const unsubLink = `https://purplefireflies.org/newsletters/unsubscribe?token=${item.unsubscribeToken}`;
-    const normalized = normalizeQuillLists(item.htmlBody);
+    const unsubLink = `${siteUrl}/newsletters/unsubscribe?token=${item.unsubscribeToken}`;
+    const body = prepareNewsletterBody(item.htmlBody);
     return {
       from,
       to: item.to,
       subject: item.subject,
-      text: buildNewsletterText(item.subject, normalized, unsubLink),
-      html: buildNewsletterHtml(item.subject, normalized, unsubLink),
+      text: buildNewsletterText(item.subject, body, unsubLink),
+      html: buildNewsletterHtml(item.subject, body, unsubLink),
     };
   });
 

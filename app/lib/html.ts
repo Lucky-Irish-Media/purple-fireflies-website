@@ -7,6 +7,34 @@
 // numbered list, so unordered bullets show up as ordered. This converts the
 // flat markup into proper nested <ul>/<ol> structures.
 
+const DEFAULT_SITE_URL = "https://purplefireflies.org";
+
+export function getSiteUrl(): string {
+  return DEFAULT_SITE_URL;
+}
+
+// Email clients cannot resolve root-relative URLs (e.g. /newsletter-images/...).
+// Convert them to absolute URLs so images/links render in emailed newsletters.
+export function absolutizeHtmlUrls(html: string, baseUrl: string = DEFAULT_SITE_URL): string {
+  if (!html) return html;
+  const base = baseUrl.replace(/\/+$/, "");
+
+  return html.replace(
+    /(\b(?:src|href)\s*=\s*)(["'])([^"']*)(\2)/gi,
+    (match, attr, quote, value: string) => {
+      const trimmed = value.trim();
+      if (!trimmed) return match;
+      // Already absolute, protocol-relative, data/blob/cid/mailto/tel/anchor
+      if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(trimmed)) return match;
+      if (trimmed.startsWith("/")) {
+        return `${attr}${quote}${base}${trimmed}${quote}`;
+      }
+      // Handle rare relative paths like "newsletter-images/..."
+      return `${attr}${quote}${base}/${trimmed}${quote}`;
+    },
+  );
+}
+
 type QuillListItem = {
   type: string;
   indent: number;
