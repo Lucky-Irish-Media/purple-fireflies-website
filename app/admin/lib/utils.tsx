@@ -255,6 +255,36 @@ export function getDeliveryStatusBadge(status: string) {
   );
 }
 
+export function getMealKindBadge(mealKind: string | null | undefined) {
+  if (mealKind !== "frozen") return null;
+  return (
+    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800">
+      Frozen
+    </span>
+  );
+}
+
+export function getFrozenRequestStatusBadge(status: string) {
+  const styles: Record<string, string> = {
+    pending: "bg-yellow-100 text-yellow-800",
+    scheduled: "bg-green-100 text-green-800",
+    cancelled: "bg-gray-100 text-gray-600",
+  };
+  return (
+    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium capitalize ${styles[status] || "bg-gray-100 text-gray-800"}`}>
+      {status}
+    </span>
+  );
+}
+
+export function getBlackoutBadge() {
+  return (
+    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
+      Blackout
+    </span>
+  );
+}
+
 export function getWaitlistStatusBadge(status: string) {
   const styles: Record<string, string> = {
     waiting: "bg-yellow-100 text-yellow-800",
@@ -374,7 +404,9 @@ export function requesterFilterFn(row: any, _columnId: string, filterValue: stri
 export function mealsFilterFn(row: any, _columnId: string, filterValue: string): boolean {
   if (!filterValue) return true;
   const r = row.original;
+  if (r.meal_kind === "frozen") return filterValue === "frozen";
   switch (filterValue) {
+    case "frozen": return false;
     case "regular": return r.regular_quantity > 0 && r.vegan_quantity === 0;
     case "vegan": return r.vegan_quantity > 0 && r.regular_quantity === 0;
     case "both": return r.regular_quantity > 0 && r.vegan_quantity > 0;

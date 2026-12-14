@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { getMyMealSignups, getMyDriverVolunteerSignups, getMyDonationSignups, getMyVolunteerMealSignups } from "@/app/actions/lookup-signups";
-import type { MealSignup, DriverVolunteer, VolunteerSignupWithDay, DonationSignupWithParticipant } from "@/app/lib/definitions";
+import type { MealSignup, FrozenMealRequestWithDetails, DriverVolunteer, VolunteerSignupWithDay, DonationSignupWithParticipant } from "@/app/lib/definitions";
 
 interface LookupModalProps {
   type: "meal" | "driver" | "donation" | "volunteer-meal";
@@ -13,6 +13,7 @@ export function LookupModal({ type, onClose }: LookupModalProps) {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [mealSignups, setMealSignups] = useState<MealSignup[] | null>(null);
+  const [frozenRequests, setFrozenRequests] = useState<FrozenMealRequestWithDetails[] | null>(null);
   const [driverSignups, setDriverSignups] = useState<DriverVolunteer[] | null>(null);
   const [donationSignups, setDonationSignups] = useState<DonationSignupWithParticipant[] | null>(null);
   const [volunteerMealSignups, setVolunteerMealSignups] = useState<VolunteerSignupWithDay[] | null>(null);
@@ -29,6 +30,7 @@ export function LookupModal({ type, onClose }: LookupModalProps) {
         setError(result.error);
       } else {
         setMealSignups(result.signups);
+        setFrozenRequests(result.frozenRequests);
       }
     } else if (type === "driver") {
       const result = await getMyDriverVolunteerSignups(email);
@@ -101,7 +103,7 @@ export function LookupModal({ type, onClose }: LookupModalProps) {
           </form>
         ) : (
           <div className="space-y-3">
-            {type === "meal" && mealSignups && mealSignups.length === 0 && (
+            {type === "meal" && mealSignups && mealSignups.length === 0 && (!frozenRequests || frozenRequests.length === 0) && (
               <p className="text-text-secondary">No upcoming signups found for this email.</p>
             )}
             {type === "driver" && driverSignups && driverSignups.length === 0 && (
@@ -114,7 +116,35 @@ export function LookupModal({ type, onClose }: LookupModalProps) {
               <p className="text-text-secondary">No kitchen volunteer signups found for this email.</p>
             )}
             {type === "meal" &&
-              mealSignups?.map((signup) => (
+              frozenRequests?.map((request) => {
+                const isScheduled = request.status === "scheduled";
+                const scheduledDate = request.delivery_date
+                  ? new Date(request.delivery_date + "T00:00:00").toLocaleDateString("en-US", {
+                      weekday: "long",
+                      month: "short",
+                      day: "numeric",
+                    })
+                  : null;
+                return (
+                  <div key={`frozen-${request.id}`} className="rounded-lg border border-primary/10 p-3">
+                    <p className="font-medium text-foreground">
+                      {request.week_label}
+                    </p>
+                    <p className="text-sm text-text-secondary">
+                      {request.plate_quantity} Frozen plate{request.plate_quantity === 1 ? "" : "s"}
+                    </p>
+                    <p className="text-sm text-text-secondary">
+                      {isScheduled
+                        ? `Scheduled for ${scheduledDate || "the assigned delivery date"}`
+                        : "Delivery date pending"}
+                    </p>
+                  </div>
+                );
+              })}
+            {type === "meal" &&
+              mealSignups
+                ?.filter((signup) => !frozenRequests?.some((request) => request.meal_signup_id === signup.id))
+                .map((signup) => (
                 <div key={signup.id} className="rounded-lg border border-primary/10 p-3">
                   <p className="font-medium text-foreground">
                     {new Date(signup.delivery_date).toLocaleDateString("en-US", {
@@ -124,9 +154,15 @@ export function LookupModal({ type, onClose }: LookupModalProps) {
                     })}
                   </p>
                   <p className="text-sm text-text-secondary">
-                    {signup.regular_quantity > 0 && `${signup.regular_quantity} Regular`}
-                    {signup.regular_quantity > 0 && signup.vegan_quantity > 0 && " + "}
-                    {signup.vegan_quantity > 0 && `${signup.vegan_quantity} Vegan`}
+                    {signup.meal_kind === "frozen" ? (
+                      <>{signup.regular_quantity} Frozen plate{signup.regular_quantity === 1 ? "" : "s"}</>
+                    ) : (
+                      <>
+                        {signup.regular_quantity > 0 && `${signup.regular_quantity} Regular`}
+                        {signup.regular_quantity > 0 && signup.vegan_quantity > 0 && " + "}
+                        {signup.vegan_quantity > 0 && `${signup.vegan_quantity} Vegan`}
+                      </>
+                    )}
                   </p>
                 </div>
               ))}
@@ -166,6 +202,7 @@ export function LookupModal({ type, onClose }: LookupModalProps) {
             <button
               onClick={() => {
                 setMealSignups(null);
+                setFrozenRequests(null);
                 setDriverSignups(null);
                 setDonationSignups(null);
                 setVolunteerMealSignups(null);

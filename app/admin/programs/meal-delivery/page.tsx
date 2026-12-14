@@ -1,10 +1,21 @@
 import MealDeliveryTabs from "./MealDeliveryTabs";
-import { getMealSignupsWithAssignments, getDriverVolunteers, getDeliverySignups, getWaitlistEntries, getMealSignupCountsByDate, getClosedDeliveryDates, getParticipantChangeLogs } from "@/app/lib/db";
+import {
+  getMealSignupsWithAssignments,
+  getDriverVolunteers,
+  getDeliverySignups,
+  getWaitlistEntries,
+  getMealSignupCountsByDate,
+  getClosedDeliveryDates,
+  getParticipantChangeLogs,
+  getFrozenServiceWeeks,
+  getFrozenMealRequests,
+  getBlackoutDeliveryDates,
+} from "@/app/lib/db";
 import { getDeliveryDay } from "@/app/lib/delivery-day";
 import type { DeliveryDayOverview } from "./DeliveryDaysTable";
 
-function getUpcomingDeliveryDays(weeksAhead = 4): Omit<DeliveryDayOverview, "count" | "closed">[] {
-  const days: Omit<DeliveryDayOverview, "count" | "closed">[] = [];
+function getUpcomingDeliveryDays(weeksAhead = 4): Omit<DeliveryDayOverview, "count" | "closed" | "blackout" | "blackout_reason">[] {
+  const days: Omit<DeliveryDayOverview, "count" | "closed" | "blackout" | "blackout_reason">[] = [];
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const max = new Date(today);
@@ -20,7 +31,18 @@ function getUpcomingDeliveryDays(weeksAhead = 4): Omit<DeliveryDayOverview, "cou
 }
 
 export default async function AdminMealDeliveryPage() {
-  const [mealSignups, driverVolunteers, deliverySignups, waitlistEntries, dateCounts, closedDates, changeLogs] = await Promise.all([
+  const [
+    mealSignups,
+    driverVolunteers,
+    deliverySignups,
+    waitlistEntries,
+    dateCounts,
+    closedDates,
+    changeLogs,
+    frozenWeeks,
+    frozenRequests,
+    blackoutDates,
+  ] = await Promise.all([
     getMealSignupsWithAssignments(),
     getDriverVolunteers(),
     getDeliverySignups(),
@@ -28,12 +50,18 @@ export default async function AdminMealDeliveryPage() {
     getMealSignupCountsByDate(),
     getClosedDeliveryDates(),
     getParticipantChangeLogs(),
+    getFrozenServiceWeeks(),
+    getFrozenMealRequests(),
+    getBlackoutDeliveryDates(),
   ]);
 
+  const blackoutMap = new Map(blackoutDates.map((b) => [b.delivery_date, b.reason]));
   const deliveryDays: DeliveryDayOverview[] = getUpcomingDeliveryDays().map((d) => ({
     ...d,
     count: dateCounts[d.delivery_date] ?? 0,
     closed: closedDates.includes(d.delivery_date),
+    blackout: blackoutMap.has(d.delivery_date),
+    blackout_reason: blackoutMap.get(d.delivery_date) ?? null,
   }));
 
   return (
@@ -48,6 +76,9 @@ export default async function AdminMealDeliveryPage() {
         waitlistEntries={waitlistEntries}
         deliveryDays={deliveryDays}
         changeLogs={changeLogs}
+        frozenWeeks={frozenWeeks}
+        frozenRequests={frozenRequests}
+        blackoutDates={blackoutDates}
       />
     </div>
   );

@@ -1,5 +1,10 @@
 import { MealSignupForm } from "@/components/MealSignupForm";
-import { getMealSignupCountsByDate, getClosedDeliveryDates } from "@/app/lib/db";
+import {
+  getMealSignupCountsByDate,
+  getClosedDeliveryDates,
+  getOpenFrozenServiceWeeks,
+  getBlackoutDates,
+} from "@/app/lib/db";
 
 export const metadata = {
   title: "Meal Delivery Signup | Purple Fireflies",
@@ -9,13 +14,20 @@ export const metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function DeliverySignupPage() {
-  const [dateCounts, closedDates] = await Promise.all([
+  const [dateCounts, closedDates, frozenWeeks, blackoutDates] = await Promise.all([
     getMealSignupCountsByDate(),
     getClosedDeliveryDates(),
+    getOpenFrozenServiceWeeks(),
+    getBlackoutDates(),
   ]);
   return (
     <main className="mx-auto max-w-4xl px-6 py-12">
-      <MealSignupForm dateCounts={dateCounts} closedDates={closedDates} />
+      <MealSignupForm
+        dateCounts={dateCounts}
+        closedDates={closedDates}
+        frozenWeeks={frozenWeeks}
+        blackoutDates={blackoutDates}
+      />
     </main>
   );
 }

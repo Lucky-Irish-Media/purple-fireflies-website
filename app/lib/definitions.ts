@@ -38,16 +38,67 @@ export const ParticipantSchema = z.object({
   contactMethod: z.enum(["call", "text", "email"], { message: "Please select a contact method." }),
 });
 
-export const MealSignupSchema = z.object({
-  ...ParticipantSchema.shape,
-  regularQuantity: z.coerce.number().int().min(0).max(2),
-  veganQuantity: z.coerce.number().int().min(0).max(2),
-  deliveryDates: z.array(z.string()).min(1, { message: "Please select at least one delivery date." }),
-  comments: z.string().optional(),
-}).refine((data) => {
-  const total = data.regularQuantity + data.veganQuantity;
-  return total >= 1 && total <= 2;
-}, { message: "Total meals must be 1 or 2.", path: ["regularQuantity"] });
+const optionalMealQuantity = z.preprocess(
+  (value) => (value === null || value === undefined || value === "" ? 0 : value),
+  z.coerce.number().int().min(0).max(2),
+);
+
+const optionalFrozenPlateQuantity = z.preprocess(
+  (value) => (value === null || value === undefined || value === "" ? 1 : value),
+  z.coerce.number().int().min(1).max(10),
+);
+
+export const MealSignupSchema = z
+  .object({
+    ...ParticipantSchema.shape,
+    regularQuantity: optionalMealQuantity,
+    veganQuantity: optionalMealQuantity,
+    deliveryDates: z.array(z.string()).default([]),
+    frozenPlateQuantity: optionalFrozenPlateQuantity,
+    frozenWeekIds: z.array(z.coerce.number().int().positive()).default([]),
+    comments: z.string().optional(),
+  })
+  .superRefine((data, ctx) => {
+    const hotTotal = data.regularQuantity + data.veganQuantity;
+    const hasHotDates = data.deliveryDates.length > 0;
+    const hotSelected = hotTotal > 0 || hasHotDates;
+    const frozenSelected = data.frozenWeekIds.length > 0;
+
+    if (!hotSelected && !frozenSelected) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Please select hot meal delivery dates or at least one frozen meal week.",
+        path: ["frozenWeekIds"],
+      });
+    }
+
+    if (hotSelected) {
+      if (hotTotal < 1 || hotTotal > 2) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Total hot meals must be 1 or 2.",
+          path: ["regularQuantity"],
+        });
+      }
+      if (!hasHotDates) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Please select at least one delivery date.",
+          path: ["deliveryDates"],
+        });
+      }
+    }
+
+    if (frozenSelected) {
+      if (data.frozenPlateQuantity < 1 || data.frozenPlateQuantity > 10) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Frozen plates must be between 1 and 10.",
+          path: ["frozenPlateQuantity"],
+        });
+      }
+    }
+  });
 
 const regions = ["North", "South", "East", "West", "The Plains", "Chauncey", "Glouster/Jacksonville/Trimble"] as const;
 
@@ -69,7 +120,7 @@ export const DriverVolunteerSchema = z.object({
 });
 
 export type MealSignupFormState =
-  | { errors?: { name?: string[]; email?: string[]; phone?: string[]; address1?: string[]; address2?: string[]; city?: string[]; state?: string[]; zipCode?: string[]; regularQuantity?: string[]; veganQuantity?: string[]; contactMethod?: string[]; deliveryDates?: string[]; comments?: string[] }; message?: string; selectedDate?: string; waitlistedDates?: string }
+  | { errors?: { name?: string[]; email?: string[]; phone?: string[]; address1?: string[]; address2?: string[]; city?: string[]; state?: string[]; zipCode?: string[]; regularQuantity?: string[]; veganQuantity?: string[]; contactMethod?: string[]; deliveryDates?: string[]; frozenPlateQuantity?: string[]; frozenWeekIds?: string[]; comments?: string[] }; message?: string; selectedDate?: string; waitlistedDates?: string; frozenWeeks?: string }
   | undefined;
 
 export type DriverVolunteerFormState =
@@ -199,6 +250,8 @@ export interface ParticipantChangeLog {
   participant_email?: string;
 }
 
+export type MealKind = "hot" | "frozen";
+
 export interface MealSignup {
   id: number;
   participant_id: number;
@@ -209,6 +262,60 @@ export interface MealSignup {
   comments: string | null;
   bag_number: string | null;
   status: "active" | "out_of_range";
+  meal_kind: MealKind;
+  created_at: string;
+}
+
+export type FrozenMealRequestStatus = "pending" | "scheduled" | "cancelled";
+
+export interface FrozenServiceWeek {
+  id: number;
+  label: string;
+  week_start: string;
+  capacity: number;
+  is_open: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FrozenServiceWeekWithCount extends FrozenServiceWeek {
+  plates_requested: number;
+}
+
+export interface FrozenMealRequest {
+  id: number;
+  participant_id: number;
+  week_id: number;
+  plate_quantity: number;
+  status: FrozenMealRequestStatus;
+  meal_signup_id: number | null;
+  comments: string | null;
+  created_at: string;
+  assigned_at: string | null;
+}
+
+export interface FrozenMealRequestWithDetails extends FrozenMealRequest {
+  participant_name: string;
+  participant_email: string;
+  participant_phone: string;
+  participant_address1: string;
+  participant_address2: string | null;
+  participant_city: string;
+  participant_state: string;
+  participant_zip_code: string;
+  participant_contact_method: string;
+  participant_internal_notes: string | null;
+  week_label: string;
+  week_start: string;
+  week_capacity: number;
+  delivery_date: string | null;
+  delivery_day: DeliveryDay | null;
+  meal_signup_status: string | null;
+}
+
+export interface BlackoutDeliveryDate {
+  delivery_date: string;
+  reason: string | null;
   created_at: string;
 }
 

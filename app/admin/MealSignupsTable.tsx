@@ -6,10 +6,10 @@ import type { MealSignupWithAssignment } from "@/app/lib/definitions";
 import type { DriverVolunteerWithParticipant } from "@/app/lib/definitions";
 import { assignDriverAction } from "@/app/actions/assignments";
 import { updateMealSignupFieldAction } from "@/app/actions/admin-meal-signup";
-import { createMealSignupAction, updateMealSignupAction, duplicateMealSignupAction, updateMealSignupStatusAction, getMealSignupsByDateRangeAction, type AdminMealSignupActionState } from "@/app/actions/admin-meal-signup";
+import { createMealSignupAction, updateMealSignupAction, duplicateMealSignupAction, updateMealSignupStatusAction, deleteMealSignupAction, getMealSignupsByDateRangeAction, type AdminMealSignupActionState } from "@/app/actions/admin-meal-signup";
 import { DataTable } from "./components/DataTable";
 import { Modal } from "./components/Modal";
-import { formatDate, formatPhone, formatDateTime, getContactMethodBadge, getDeliveryDayBadge, getDeliveryStatusBadge, DeliveryDateFilter, deliveryDateFilterFn, requesterFilterFn, mealsFilterFn, todayLocal } from "./lib/utils";
+import { formatDate, formatPhone, formatDateTime, getContactMethodBadge, getDeliveryDayBadge, getDeliveryStatusBadge, getMealKindBadge, DeliveryDateFilter, deliveryDateFilterFn, requesterFilterFn, mealsFilterFn, todayLocal } from "./lib/utils";
 import { getMealsCapForDate } from "@/app/lib/delivery-day";
 import { createColumnHelper, type ColumnDef, filterFns } from "@tanstack/react-table";
 
@@ -88,6 +88,7 @@ function MealsFilter({ column }: { column: any }) {
       <option value="regular">Regular Only</option>
       <option value="vegan">Vegan Only</option>
       <option value="both">Both</option>
+      <option value="frozen">Frozen</option>
     </select>
   );
 }
@@ -411,6 +412,7 @@ export default function MealSignupsTable({
   const [editingSignup, setEditingSignup] = useState<MealSignupWithAssignment | null>(null);
   const [duplicateModalOpen, setDuplicateModalOpen] = useState(false);
   const [duplicatingSignup, setDuplicatingSignup] = useState<MealSignupWithAssignment | null>(null);
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
 
   const [capacityWarning, setCapacityWarning] = useState<{
     open: boolean;
@@ -513,6 +515,20 @@ export default function MealSignupsTable({
     }
   }
 
+  function handleDelete(signup: MealSignupWithAssignment) {
+    const label = signup.meal_kind === "frozen"
+      ? `Delete the frozen meal signup for ${signup.participant_name} on ${formatDate(signup.delivery_date)}? This will mark the linked frozen request cancelled.`
+      : `Delete the meal signup for ${signup.participant_name} on ${formatDate(signup.delivery_date)}?`;
+    if (!confirm(label)) return;
+    startTransition(async () => {
+      const result = await deleteMealSignupAction(signup.id);
+      setActionMessage(result.message);
+      if (result.success) {
+        await reloadLoadedRange();
+      }
+    });
+  }
+
   function handleAssignment(mealSignupId: number, driverVolunteerId: string) {
     const formData = new FormData();
     formData.set("mealSignupId", String(mealSignupId));
@@ -568,6 +584,14 @@ export default function MealSignupsTable({
       meta: { filterComponent: MealsFilter },
       cell: (info) => {
         const r = info.row.original;
+        if (r.meal_kind === "frozen") {
+          return (
+            <div className="flex items-center gap-2">
+              {getMealKindBadge(r.meal_kind)}
+              <span className="text-foreground font-medium">{r.regular_quantity} frozen plates</span>
+            </div>
+          );
+        }
         const parts: string[] = [];
         if (r.regular_quantity > 0) parts.push(`${r.regular_quantity} Regular`);
         if (r.vegan_quantity > 0) parts.push(`${r.vegan_quantity} Vegan`);
@@ -687,9 +711,9 @@ export default function MealSignupsTable({
       filterFn: filterFns.includesString,
     }),
     columnHelper.display({
-      id: "edit",
+      id: "actions",
       enableHiding: false,
-      header: "",
+      header: "Actions",
       cell: (info) => {
         const signup = info.row.original;
         const isOutOfRange = signup.status === "out_of_range";
@@ -724,11 +748,18 @@ export default function MealSignupsTable({
             >
               {isOutOfRange ? "Restore" : "Flag OoR"}
             </button>
+            <button
+              onClick={() => handleDelete(signup)}
+              disabled={isPending}
+              className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
+            >
+              Delete
+            </button>
           </div>
         );
       },
     }),
-  ] as const, [drivers, isPending, handleAssignment, duplicateAction, statusPending, handleStatusChange, reloadLoadedRange]);
+  ] as const, [drivers, isPending, handleAssignment, duplicateAction, statusPending, handleStatusChange, reloadLoadedRange, handleDelete]);
 
   const typedColumns = columns as unknown as ColumnDef<MealSignupWithAssignment, unknown>[];
 
@@ -750,6 +781,12 @@ export default function MealSignupsTable({
           Add Signup
         </button>
       </div>
+
+      {actionMessage && (
+        <div className="rounded-lg bg-blue-50 p-3 text-sm text-blue-700" role="alert">
+          {actionMessage}
+        </div>
+      )}
 
       <Modal
         open={modalOpen}
@@ -897,7 +934,7 @@ export default function MealSignupsTable({
         enableColumnResizing
         enableFacetedFilters
         initialVisibility={{ created_at: false, contact_method: false }}
-        initialColumnPinning={{ left: ["requester"] }}
+        initialColumnPinning={{ left: ["requester"], right: ["actions"] }}
         initialSorting={[{ id: "delivery", desc: true }]}
         pageSize={15}
         storageKey="meal-signups-column-visibility"

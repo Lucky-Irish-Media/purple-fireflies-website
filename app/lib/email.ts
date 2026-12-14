@@ -9,6 +9,16 @@ import { readEnvVar } from "@/app/lib/env";
 import { absolutizeHtmlUrls, getSiteUrl, normalizeQuillLists } from "@/app/lib/html";
 import { interestLabel, type InterestValue } from "@/app/lib/volunteer-interests";
 
+function mealQuantityParts(signup: MealSignup): string[] {
+  if (signup.meal_kind === "frozen") {
+    return [`${signup.regular_quantity} Frozen plate${signup.regular_quantity === 1 ? "" : "s"}`];
+  }
+  const parts: string[] = [];
+  if (signup.regular_quantity > 0) parts.push(`${signup.regular_quantity} Regular`);
+  if (signup.vegan_quantity > 0) parts.push(`${signup.vegan_quantity} Vegan / GF`);
+  return parts;
+}
+
 export async function sendMealSignupConfirmation(signups: MealSignup[], participant: Participant, waitlistedDates?: string[]): Promise<void> {
   if (signups.length === 0 && (!waitlistedDates || waitlistedDates.length === 0)) return;
   const address = `${participant.address1}${participant.address2 ? `, ${participant.address2}` : ""}, ${participant.city}, ${participant.state} ${participant.zip_code}`;
@@ -20,23 +30,18 @@ export async function sendMealSignupConfirmation(signups: MealSignup[], particip
 
   const mealLines: string[] = [];
   for (const s of signups) {
-    const parts: string[] = [];
-    if (s.regular_quantity > 0) parts.push(`${s.regular_quantity} Regular`);
-    if (s.vegan_quantity > 0) parts.push(`${s.vegan_quantity} Vegan / GF`);
+    const parts = mealQuantityParts(s);
     const formatted = new Date(s.delivery_date + "T00:00:00").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
     const day = formatDeliveryDay(s.delivery_day);
     mealLines.push(`${formatted} (${day}): ${parts.join(" + ")}`);
   }
 
-  const parts: string[] = [];
-  if (signups.length > 0) {
-    if (signups[0].regular_quantity > 0) parts.push(`${signups[0].regular_quantity} Regular`);
-    if (signups[0].vegan_quantity > 0) parts.push(`${signups[0].vegan_quantity} Vegan / GF`);
-  }
+  const parts: string[] = signups.length > 0 ? mealQuantityParts(signups[0]) : [];
+  const allFrozen = signups.length > 0 && signups.every((s) => s.meal_kind === "frozen");
 
   let text = "";
   if (signups.length > 0) {
-    text += `Your meal delivery signup has been received.\n\n${mealLines.join("\n")}\nAddress: ${address}\nContact Method: ${participant.contact_method}\n\n`;
+    text += `${allFrozen ? "Your frozen meal delivery has been scheduled." : "Your meal delivery signup has been received."}\n\n${mealLines.join("\n")}\nAddress: ${address}\nContact Method: ${participant.contact_method}\n\n`;
   }
 
   if (waitlistedDates && waitlistedDates.length > 0) {

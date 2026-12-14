@@ -1,15 +1,25 @@
 "use client";
 
 import { useState } from "react";
-import type { MealSignupWithAssignment, DriverVolunteerWithParticipant, WaitlistEntryWithParticipant, DeliverySignupOverview, ParticipantChangeLog } from "@/app/lib/definitions";
+import type {
+  MealSignupWithAssignment,
+  DriverVolunteerWithParticipant,
+  WaitlistEntryWithParticipant,
+  DeliverySignupOverview,
+  ParticipantChangeLog,
+  FrozenServiceWeekWithCount,
+  FrozenMealRequestWithDetails,
+  BlackoutDeliveryDate,
+} from "@/app/lib/definitions";
 import MealSignupsTable from "../../MealSignupsTable";
 import DriverVolunteersTable from "../../DriverVolunteersTable";
 import { WaitlistTable } from "../../WaitlistTable";
 import DeliverySignupsTable from "../../DeliverySignupsTable";
+import FrozenMealsTable from "../../FrozenMealsTable";
 import { DeliveryDaysTable, type DeliveryDayOverview } from "./DeliveryDaysTable";
 import ChangeHistoryTable from "./ChangeHistoryTable";
 
-type TabKey = "signups" | "volunteers" | "delivery-signups" | "waitlist" | "delivery-days" | "change-history";
+type TabKey = "signups" | "volunteers" | "delivery-signups" | "waitlist" | "frozen-meals" | "delivery-days" | "change-history";
 
 interface Tab {
   key: TabKey;
@@ -21,6 +31,7 @@ const tabs: Tab[] = [
   { key: "volunteers", label: "Driver Volunteers" },
   { key: "delivery-signups", label: "Delivery Signups" },
   { key: "waitlist", label: "Waitlist" },
+  { key: "frozen-meals", label: "Frozen Meals" },
   { key: "delivery-days", label: "Delivery Days" },
   { key: "change-history", label: "Info Changes" },
 ];
@@ -32,9 +43,22 @@ interface Props {
   waitlistEntries: WaitlistEntryWithParticipant[];
   deliveryDays: DeliveryDayOverview[];
   changeLogs: ParticipantChangeLog[];
+  frozenWeeks: FrozenServiceWeekWithCount[];
+  frozenRequests: FrozenMealRequestWithDetails[];
+  blackoutDates: BlackoutDeliveryDate[];
 }
 
-export default function MealDeliveryTabs({ mealSignups, driverVolunteers, deliverySignups, waitlistEntries, deliveryDays, changeLogs }: Props) {
+export default function MealDeliveryTabs({
+  mealSignups,
+  driverVolunteers,
+  deliverySignups,
+  waitlistEntries,
+  deliveryDays,
+  changeLogs,
+  frozenWeeks,
+  frozenRequests,
+  blackoutDates,
+}: Props) {
   const [activeTab, setActiveTab] = useState<TabKey>("signups");
 
   return (
@@ -69,7 +93,7 @@ export default function MealDeliveryTabs({ mealSignups, driverVolunteers, delive
 
       {activeTab === "waitlist" && (
         <section>
-          <WaitlistTable initialData={waitlistEntries} />
+          <WaitlistTable initialData={waitlistEntries} frozenWeeks={frozenWeeks} />
         </section>
       )}
 
@@ -79,9 +103,15 @@ export default function MealDeliveryTabs({ mealSignups, driverVolunteers, delive
         </section>
       )}
 
+      {activeTab === "frozen-meals" && (
+        <section>
+          <FrozenMealsTable initialWeeks={frozenWeeks} initialRequests={frozenRequests} />
+        </section>
+      )}
+
       {activeTab === "delivery-days" && (
         <section>
-          <DeliveryDaysTable initialData={deliveryDays} />
+          <DeliveryDaysTable initialData={deliveryDays} blackoutDates={blackoutDates} />
         </section>
       )}
 

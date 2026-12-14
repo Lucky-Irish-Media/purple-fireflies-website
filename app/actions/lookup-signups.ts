@@ -1,14 +1,17 @@
 "use server";
 
-import { getMealSignupsByEmail, getDriverVolunteersByEmail, getDonationSignupsByEmail, getVolunteerSignupsByEmail } from "@/app/lib/db";
+import { getMealSignupsByEmail, getDriverVolunteersByEmail, getDonationSignupsByEmail, getVolunteerSignupsByEmail, getFrozenMealRequestsByEmail } from "@/app/lib/db";
 
 export async function getMyMealSignups(email: string) {
   try {
-    const signups = await getMealSignupsByEmail(email);
-    return { signups, error: null };
+    const [signups, frozenRequests] = await Promise.all([
+      getMealSignupsByEmail(email),
+      getFrozenMealRequestsByEmail(email),
+    ]);
+    return { signups, frozenRequests, error: null };
   } catch (e) {
     console.error("lookup meal signups error:", e);
-    return { signups: [], error: "Failed to look up signups. Please try again." };
+    return { signups: [], frozenRequests: [], error: "Failed to look up signups. Please try again." };
   }
 }
 

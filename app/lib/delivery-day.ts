@@ -36,6 +36,18 @@ export function formatDeliveryDay(day: DeliveryDay): string {
   return day.charAt(0).toUpperCase() + day.slice(1);
 }
 
+// Frozen service weeks are labeled by their Monday-Sunday date range rather
+// than a custom name. `week_start` is the first day of the range.
+export function formatFrozenWeekLabel(weekStart: string): string {
+  const start = new Date(weekStart + "T00:00:00");
+  if (isNaN(start.getTime())) return weekStart;
+  const end = new Date(start);
+  end.setDate(start.getDate() + 6);
+  const format = (d: Date) =>
+    d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return `${format(start)} - ${format(end)}`;
+}
+
 // The public signup forms only offer Wednesday/Thursday; admins can schedule any day.
 export function isStandardDeliveryDay(dateStr: string): boolean {
   const day = getDeliveryDay(dateStr);

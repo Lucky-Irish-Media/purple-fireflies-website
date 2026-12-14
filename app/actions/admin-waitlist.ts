@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { verifySession } from "@/app/lib/dal";
-import { createMealSignup, getWaitlistEntryById, updateWaitlistStatus, deleteWaitlistEntry, getMealSignupCountForDate, addToWaitlist, getWaitlistEntriesByDate, getParticipantByEmail, createParticipant, updateParticipant } from "@/app/lib/db";
+import { createMealSignup, getWaitlistEntryById, updateWaitlistStatus, deleteWaitlistEntry, getMealSignupCountForDate, addToWaitlist, getWaitlistEntriesByDate, getParticipantByEmail, createParticipant, updateParticipant, createFrozenMealRequest, getFrozenServiceWeekById, getActiveFrozenRequestForParticipantWeek } from "@/app/lib/db";
 import { getMealsCapForDate } from "@/app/lib/delivery-day";
 import { sendWaitlistNotification } from "@/app/lib/email";
 
@@ -48,8 +48,7 @@ export async function convertWaitlistToSignupAction(formData: FormData): Promise
     await verifySession();
 
     const waitlistId = Number(formData.get("waitlistId"));
-    const regularQuantity = Number(formData.get("regularQuantity"));
-    const veganQuantity = Number(formData.get("veganQuantity"));
+    const mode = (formData.get("mode") as string) || "hot";
 
     if (!waitlistId) {
       return { success: false, message: "Missing waitlist entry ID." };
@@ -63,6 +62,42 @@ export async function convertWaitlistToSignupAction(formData: FormData): Promise
     if (entry.status !== "waiting") {
       return { success: false, message: "This entry has already been processed." };
     }
+
+    if (mode === "frozen") {
+      const weekId = Number(formData.get("weekId"));
+      const plateQuantity = Number(formData.get("plateQuantity"));
+
+      if (!Number.isInteger(weekId) || weekId <= 0) {
+        return { success: false, message: "Please select a frozen meal week." };
+      }
+      if (!Number.isInteger(plateQuantity) || plateQuantity < 1 || plateQuantity > 10) {
+        return { success: false, message: "Frozen plates must be between 1 and 10." };
+      }
+
+      const week = await getFrozenServiceWeekById(weekId);
+      if (!week) {
+        return { success: false, message: "Frozen meal week not found." };
+      }
+
+      const existing = await getActiveFrozenRequestForParticipantWeek(entry.participant_id, weekId);
+      if (existing) {
+        return { success: false, message: "This participant already has an active frozen request for that week." };
+      }
+
+      await createFrozenMealRequest({
+        participantId: entry.participant_id,
+        weekId,
+        plateQuantity,
+        comments: entry.comments ?? undefined,
+      });
+
+      await updateWaitlistStatus(waitlistId, "converted");
+      revalidatePath("/admin/programs/meal-delivery");
+      return { success: true, message: "Waitlist entry converted to a frozen meal request." };
+    }
+
+    const regularQuantity = Number(formData.get("regularQuantity"));
+    const veganQuantity = Number(formData.get("veganQuantity"));
 
     const count = await getMealSignupCountForDate(entry.delivery_date);
     if (count >= getMealsCapForDate(entry.delivery_date)) {

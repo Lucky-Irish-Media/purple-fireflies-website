@@ -43,15 +43,22 @@ import type {
   VolunteerSignupWithDay,
   VolunteerInterest,
   VolunteerInterestStatus,
+  MealKind,
+  FrozenServiceWeek,
+  FrozenServiceWeekWithCount,
+  FrozenMealRequest,
+  FrozenMealRequestWithDetails,
+  FrozenMealRequestStatus,
+  BlackoutDeliveryDate,
 } from "@/app/lib/definitions";
-import { getDeliveryDay, getMealsCapForDate, type DeliveryDay } from "@/app/lib/delivery-day";
+import { getDeliveryDay, getMealsCapForDate, formatFrozenWeekLabel, type DeliveryDay } from "@/app/lib/delivery-day";
 
 async function getDB(): Promise<D1Database> {
   const { env } = await getCloudflareContext({ async: true });
   return env.purple_fireflies_db;
 }
 
-const MEAL_SIGNUP_SELECT = `ms.id, ms.participant_id, ms.regular_quantity, ms.vegan_quantity, ms.delivery_day, ms.delivery_date, ms.comments, ms.bag_number, ms.status, ms.created_at`;
+const MEAL_SIGNUP_SELECT = `ms.id, ms.participant_id, ms.regular_quantity, ms.vegan_quantity, ms.delivery_day, ms.delivery_date, ms.comments, ms.bag_number, ms.status, ms.meal_kind, ms.created_at`;
 const DRIVER_SELECT = `dv.id, dv.participant_id, dv.on_signal, dv.regions, dv.delivery_day, dv.delivery_date, dv.created_at`;
 const PARTICIPANT_SELECT = `p.name as participant_name, p.email as participant_email, p.phone as participant_phone, p.address1 as participant_address1, p.address2 as participant_address2, p.city as participant_city, p.state as participant_state, p.zip_code as participant_zip_code, p.contact_method as participant_contact_method, p.internal_notes as participant_internal_notes`;
 const DRIVER_PARTICIPANT_SELECT = `p.name as participant_name, p.email as participant_email, p.phone as participant_phone, p.bag_number as participant_bag_number, p.driver_liability as participant_driver_liability, p.driver_status as participant_driver_status, (SELECT ws.signed_at FROM waiver_signatures ws WHERE ws.participant_id = p.id ORDER BY ws.signed_at DESC LIMIT 1) as waiver_signed_at, p.address1 as participant_address1, p.address2 as participant_address2, p.city as participant_city, p.state as participant_state, p.zip_code as participant_zip_code, p.contact_method as participant_contact_method, p.internal_notes as participant_internal_notes, p.created_at as participant_created_at, p.updated_at as participant_updated_at`;
@@ -257,15 +264,16 @@ export async function createMealSignup(data: {
   deliveryDate: string;
   comments?: string;
   bagNumber?: string;
+  mealKind?: MealKind;
 }): Promise<MealSignup> {
   const db = await getDB();
   const result = await db
     .prepare(
-      `INSERT INTO meal_signups (participant_id, regular_quantity, vegan_quantity, delivery_day, delivery_date, comments, bag_number)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO meal_signups (participant_id, regular_quantity, vegan_quantity, delivery_day, delivery_date, comments, bag_number, meal_kind)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
        RETURNING *`
     )
-    .bind(data.participantId, data.regularQuantity, data.veganQuantity, getDeliveryDay(data.deliveryDate), data.deliveryDate, data.comments || null, data.bagNumber || null)
+    .bind(data.participantId, data.regularQuantity, data.veganQuantity, getDeliveryDay(data.deliveryDate), data.deliveryDate, data.comments || null, data.bagNumber || null, data.mealKind || "hot")
     .first<MealSignup>();
   if (!result) {
     throw new Error("Failed to create meal signup");
@@ -773,6 +781,13 @@ export async function updateMealSignupField(id: number, field: string, value: st
 
 export async function deleteMealSignup(id: number): Promise<void> {
   const db = await getDB();
+  // Deleting a signup linked to a frozen request cancels that request and
+  // clears the link. The migration also installs a trigger for direct SQL
+  // deletions; doing it here keeps the cascade explicit in the db layer.
+  await db
+    .prepare("UPDATE frozen_meal_requests SET status = 'cancelled', meal_signup_id = NULL WHERE meal_signup_id = ?")
+    .bind(id)
+    .run();
   await db
     .prepare("DELETE FROM delivery_assignments WHERE meal_signup_id = ?")
     .bind(id)
@@ -1087,6 +1102,329 @@ export async function reopenDeliveryDate(deliveryDate: string): Promise<void> {
     .prepare("DELETE FROM closed_delivery_dates WHERE delivery_date = ?")
     .bind(deliveryDate)
     .run();
+}
+
+// ---- Hot-meal blackout dates ----
+
+export async function getBlackoutDeliveryDates(): Promise<BlackoutDeliveryDate[]> {
+  const db = await getDB();
+  const result = await db
+    .prepare("SELECT delivery_date, reason, created_at FROM blackout_delivery_dates ORDER BY delivery_date ASC")
+    .all<BlackoutDeliveryDate>();
+  return result.results || [];
+}
+
+export async function getBlackoutDates(): Promise<string[]> {
+  const rows = await getBlackoutDeliveryDates();
+  return rows.map((row) => row.delivery_date);
+}
+
+export async function isDeliveryDateBlackedOut(deliveryDate: string): Promise<boolean> {
+  const db = await getDB();
+  const result = await db
+    .prepare("SELECT 1 FROM blackout_delivery_dates WHERE delivery_date = ?")
+    .bind(deliveryDate)
+    .first();
+  return !!result;
+}
+
+export async function addBlackoutDate(deliveryDate: string, reason?: string): Promise<boolean> {
+  const db = await getDB();
+  const result = await db
+    .prepare("INSERT INTO blackout_delivery_dates (delivery_date, reason) VALUES (?, ?) ON CONFLICT(delivery_date) DO NOTHING")
+    .bind(deliveryDate, reason?.trim() || null)
+    .run();
+  return (result.meta?.changes ?? 0) > 0;
+}
+
+export async function removeBlackoutDate(deliveryDate: string): Promise<void> {
+  const db = await getDB();
+  await db
+    .prepare("DELETE FROM blackout_delivery_dates WHERE delivery_date = ?")
+    .bind(deliveryDate)
+    .run();
+}
+
+// ---- Frozen meal service weeks ----
+
+const FROZEN_WEEK_SELECT = `fw.id, fw.label, fw.week_start, fw.capacity, fw.is_open, fw.created_at, fw.updated_at,
+  COALESCE((
+    SELECT SUM(fr.plate_quantity)
+    FROM frozen_meal_requests fr
+    WHERE fr.week_id = fw.id AND fr.status != 'cancelled'
+  ), 0) AS plates_requested`;
+
+function withFrozenWeekLabel<T extends { week_start: string }>(row: T): T {
+  return { ...row, label: formatFrozenWeekLabel(row.week_start) };
+}
+
+export async function getFrozenServiceWeeks(): Promise<FrozenServiceWeekWithCount[]> {
+  const db = await getDB();
+  const result = await db
+    .prepare(`SELECT ${FROZEN_WEEK_SELECT} FROM frozen_service_weeks fw ORDER BY fw.week_start ASC, fw.id ASC`)
+    .all<FrozenServiceWeekWithCount>();
+  return (result.results || []).map((row) => withFrozenWeekLabel(row));
+}
+
+export async function getOpenFrozenServiceWeeks(): Promise<FrozenServiceWeekWithCount[]> {
+  const db = await getDB();
+  const result = await db
+    .prepare(`SELECT ${FROZEN_WEEK_SELECT} FROM frozen_service_weeks fw WHERE fw.is_open = 1 ORDER BY fw.week_start ASC, fw.id ASC`)
+    .all<FrozenServiceWeekWithCount>();
+  return (result.results || []).map((row) => withFrozenWeekLabel(row));
+}
+
+export async function getFrozenServiceWeekById(id: number): Promise<FrozenServiceWeekWithCount | null> {
+  const db = await getDB();
+  const result = await db
+    .prepare(`SELECT ${FROZEN_WEEK_SELECT} FROM frozen_service_weeks fw WHERE fw.id = ?`)
+    .bind(id)
+    .first<FrozenServiceWeekWithCount>();
+  return result ? withFrozenWeekLabel(result) : null;
+}
+
+export async function createFrozenServiceWeek(data: {
+  weekStart: string;
+  capacity?: number;
+  isOpen?: boolean;
+}): Promise<FrozenServiceWeek> {
+  const db = await getDB();
+  const label = formatFrozenWeekLabel(data.weekStart);
+  const result = await db
+    .prepare(
+      `INSERT INTO frozen_service_weeks (label, week_start, capacity, is_open, updated_at)
+       VALUES (?, ?, ?, ?, datetime('now'))
+       RETURNING *`
+    )
+    .bind(label, data.weekStart, data.capacity ?? 100, data.isOpen === false ? 0 : 1)
+    .first<FrozenServiceWeek>();
+  if (!result) throw new Error("Failed to create frozen service week");
+  return { ...result, label };
+}
+
+export async function updateFrozenServiceWeek(
+  id: number,
+  data: { weekStart: string; capacity: number; isOpen: boolean }
+): Promise<FrozenServiceWeek> {
+  const db = await getDB();
+  const label = formatFrozenWeekLabel(data.weekStart);
+  const result = await db
+    .prepare(
+      `UPDATE frozen_service_weeks
+       SET label = ?, week_start = ?, capacity = ?, is_open = ?, updated_at = datetime('now')
+       WHERE id = ?
+       RETURNING *`
+    )
+    .bind(label, data.weekStart, data.capacity, data.isOpen ? 1 : 0, id)
+    .first<FrozenServiceWeek>();
+  if (!result) throw new Error("Frozen service week not found");
+  return { ...result, label };
+}
+
+export async function deleteFrozenServiceWeek(id: number): Promise<{ deleted: boolean; requestCount: number }> {
+  const db = await getDB();
+  const countRow = await db
+    .prepare("SELECT COUNT(*) AS count FROM frozen_meal_requests WHERE week_id = ?")
+    .bind(id)
+    .first<{ count: number }>();
+  const requestCount = countRow?.count ?? 0;
+  if (requestCount > 0) {
+    return { deleted: false, requestCount };
+  }
+  await db.prepare("DELETE FROM frozen_service_weeks WHERE id = ?").bind(id).run();
+  return { deleted: true, requestCount: 0 };
+}
+
+// ---- Frozen meal requests ----
+
+const FROZEN_REQUEST_SELECT = `fr.id, fr.participant_id, fr.week_id, fr.plate_quantity, fr.status, fr.meal_signup_id, fr.comments, fr.created_at, fr.assigned_at,
+  p.name as participant_name, p.email as participant_email, p.phone as participant_phone,
+  p.address1 as participant_address1, p.address2 as participant_address2, p.city as participant_city,
+  p.state as participant_state, p.zip_code as participant_zip_code,
+  p.contact_method as participant_contact_method, p.internal_notes as participant_internal_notes,
+  fw.label as week_label, fw.week_start as week_start, fw.capacity as week_capacity,
+  ms.delivery_date as delivery_date, ms.delivery_day as delivery_day, ms.status as meal_signup_status`;
+
+function withFrozenRequestWeekLabel(row: FrozenMealRequestWithDetails): FrozenMealRequestWithDetails {
+  return { ...row, week_label: formatFrozenWeekLabel(row.week_start) };
+}
+
+export async function getFrozenMealRequests(): Promise<FrozenMealRequestWithDetails[]> {
+  const db = await getDB();
+  const result = await db
+    .prepare(
+      `SELECT ${FROZEN_REQUEST_SELECT}
+       FROM frozen_meal_requests fr
+       JOIN participants p ON fr.participant_id = p.id
+       JOIN frozen_service_weeks fw ON fr.week_id = fw.id
+       LEFT JOIN meal_signups ms ON fr.meal_signup_id = ms.id
+       ORDER BY fr.created_at DESC, fr.id DESC`
+    )
+    .all<FrozenMealRequestWithDetails>();
+  return (result.results || []).map(withFrozenRequestWeekLabel);
+}
+
+export async function getFrozenMealRequestById(id: number): Promise<FrozenMealRequestWithDetails | null> {
+  const db = await getDB();
+  const result = await db
+    .prepare(
+      `SELECT ${FROZEN_REQUEST_SELECT}
+       FROM frozen_meal_requests fr
+       JOIN participants p ON fr.participant_id = p.id
+       JOIN frozen_service_weeks fw ON fr.week_id = fw.id
+       LEFT JOIN meal_signups ms ON fr.meal_signup_id = ms.id
+       WHERE fr.id = ?`
+    )
+    .bind(id)
+    .first<FrozenMealRequestWithDetails>();
+  return result ? withFrozenRequestWeekLabel(result) : null;
+}
+
+export async function getFrozenMealRequestsByEmail(email: string): Promise<FrozenMealRequestWithDetails[]> {
+  const db = await getDB();
+  const result = await db
+    .prepare(
+      `SELECT ${FROZEN_REQUEST_SELECT}
+       FROM frozen_meal_requests fr
+       JOIN participants p ON fr.participant_id = p.id
+       JOIN frozen_service_weeks fw ON fr.week_id = fw.id
+       LEFT JOIN meal_signups ms ON fr.meal_signup_id = ms.id
+       WHERE LOWER(p.email) = LOWER(?) AND fr.status != 'cancelled'
+       ORDER BY fr.created_at DESC, fr.id DESC`
+    )
+    .bind(email)
+    .all<FrozenMealRequestWithDetails>();
+  return (result.results || []).map(withFrozenRequestWeekLabel);
+}
+
+export async function getActiveFrozenRequestForParticipantWeek(
+  participantId: number,
+  weekId: number,
+  excludeId?: number
+): Promise<FrozenMealRequest | null> {
+  const db = await getDB();
+  const result = await db
+    .prepare(
+      `SELECT * FROM frozen_meal_requests
+       WHERE participant_id = ? AND week_id = ? AND status != 'cancelled' AND id != ?
+       LIMIT 1`
+    )
+    .bind(participantId, weekId, excludeId ?? 0)
+    .first<FrozenMealRequest>();
+  return result || null;
+}
+
+export async function countFrozenPlatesForWeek(weekId: number): Promise<number> {
+  const db = await getDB();
+  const result = await db
+    .prepare("SELECT COALESCE(SUM(plate_quantity), 0) AS total FROM frozen_meal_requests WHERE week_id = ? AND status != 'cancelled'")
+    .bind(weekId)
+    .first<{ total: number }>();
+  return result?.total ?? 0;
+}
+
+export async function createFrozenMealRequest(data: {
+  participantId: number;
+  weekId: number;
+  plateQuantity: number;
+  comments?: string;
+}): Promise<FrozenMealRequest> {
+  const db = await getDB();
+  const result = await db
+    .prepare(
+      `INSERT INTO frozen_meal_requests (participant_id, week_id, plate_quantity, comments)
+       VALUES (?, ?, ?, ?)
+       RETURNING *`
+    )
+    .bind(data.participantId, data.weekId, data.plateQuantity, data.comments?.trim() || null)
+    .first<FrozenMealRequest>();
+  if (!result) throw new Error("Failed to create frozen meal request");
+  return result;
+}
+
+export async function updateFrozenMealRequest(
+  id: number,
+  data: { weekId: number; plateQuantity: number; comments?: string }
+): Promise<FrozenMealRequest> {
+  const db = await getDB();
+  const result = await db
+    .prepare(
+      `UPDATE frozen_meal_requests
+       SET week_id = ?, plate_quantity = ?, comments = ?
+       WHERE id = ? AND status = 'pending'
+       RETURNING *`
+    )
+    .bind(data.weekId, data.plateQuantity, data.comments?.trim() || null, id)
+    .first<FrozenMealRequest>();
+  if (!result) throw new Error("Pending frozen meal request not found");
+  return result;
+}
+
+export async function deleteFrozenMealRequest(id: number): Promise<void> {
+  const db = await getDB();
+  await db
+    .prepare("DELETE FROM frozen_meal_requests WHERE id = ? AND status = 'pending'")
+    .bind(id)
+    .run();
+}
+
+export async function scheduleFrozenMealRequest(
+  requestId: number,
+  deliveryDate: string
+): Promise<{ request: FrozenMealRequest; signup: MealSignup }> {
+  const db = await getDB();
+  const request = await db
+    .prepare("SELECT * FROM frozen_meal_requests WHERE id = ?")
+    .bind(requestId)
+    .first<FrozenMealRequest>();
+  if (!request) throw new Error("Frozen meal request not found");
+  if (request.status !== "pending") throw new Error("Frozen meal request is not pending");
+
+  const signup = await createMealSignup({
+    participantId: request.participant_id,
+    regularQuantity: request.plate_quantity,
+    veganQuantity: 0,
+    deliveryDate,
+    comments: request.comments || undefined,
+    mealKind: "frozen",
+  });
+
+  const updated = await db
+    .prepare(
+      `UPDATE frozen_meal_requests
+       SET status = 'scheduled', meal_signup_id = ?, assigned_at = datetime('now')
+       WHERE id = ?
+       RETURNING *`
+    )
+    .bind(signup.id, requestId)
+    .first<FrozenMealRequest>();
+  if (!updated) throw new Error("Failed to schedule frozen meal request");
+  return { request: updated, signup };
+}
+
+export async function cancelFrozenMealRequest(id: number): Promise<FrozenMealRequest> {
+  const db = await getDB();
+  const request = await db
+    .prepare("SELECT * FROM frozen_meal_requests WHERE id = ?")
+    .bind(id)
+    .first<FrozenMealRequest>();
+  if (!request) throw new Error("Frozen meal request not found");
+
+  if (request.meal_signup_id) {
+    await deleteMealSignup(request.meal_signup_id);
+  }
+
+  const updated = await db
+    .prepare(
+      `UPDATE frozen_meal_requests
+       SET status = 'cancelled', meal_signup_id = NULL
+       WHERE id = ?
+       RETURNING *`
+    )
+    .bind(id)
+    .first<FrozenMealRequest>();
+  if (!updated) throw new Error("Failed to cancel frozen meal request");
+  return updated;
 }
 
 export async function addToWaitlist(data: {

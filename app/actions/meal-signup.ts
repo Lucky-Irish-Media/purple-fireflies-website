@@ -1,7 +1,20 @@
 "use server";
 
 import { MealSignupSchema, type MealSignupFormState } from "@/app/lib/definitions";
-import { createMealSignup, getParticipantByEmail, createParticipant, updateParticipant, getMealSignupsByEmail, getMealSignupCountForDate, isDeliveryDateClosed, addToWaitlist } from "@/app/lib/db";
+import {
+  createMealSignup,
+  getParticipantByEmail,
+  createParticipant,
+  updateParticipant,
+  getMealSignupsByEmail,
+  getMealSignupCountForDate,
+  isDeliveryDateClosed,
+  addToWaitlist,
+  getBlackoutDates,
+  getFrozenServiceWeekById,
+  getActiveFrozenRequestForParticipantWeek,
+  createFrozenMealRequest,
+} from "@/app/lib/db";
 import { sendMealSignupConfirmation } from "@/app/lib/email";
 import { checkRateLimit } from "@/app/lib/rate-limit";
 import { isStandardDeliveryDay, getMealsCapForDate, isHolidayClosure } from "@/app/lib/delivery-day";
@@ -27,6 +40,7 @@ export async function submitMealSignup(
 
     const deliveryDates = formData.getAll("deliveryDates") as string[];
     const waitlistDates = formData.getAll("waitlistDates") as string[];
+    const frozenWeekIdsRaw = formData.getAll("frozenWeekIds").filter((v) => String(v).trim() !== "");
 
     const allDates = [...new Set([...deliveryDates, ...waitlistDates])];
 
@@ -43,6 +57,8 @@ export async function submitMealSignup(
       veganQuantity: formData.get("veganQuantity"),
       contactMethod: formData.get("contactMethod"),
       deliveryDates: allDates,
+      frozenPlateQuantity: formData.get("frozenPlateQuantity"),
+      frozenWeekIds: frozenWeekIdsRaw,
       comments: formData.get("comments"),
     });
 
@@ -51,6 +67,7 @@ export async function submitMealSignup(
     }
 
     const data = validatedFields.data;
+    const frozenWeekIds = [...new Set(data.frozenWeekIds)];
 
     const nonStandardDates = data.deliveryDates.filter((d) => !isStandardDeliveryDay(d));
     if (nonStandardDates.length > 0) {
@@ -60,6 +77,14 @@ export async function submitMealSignup(
     const holidayDates = data.deliveryDates.filter((d) => isHolidayClosure(d));
     if (holidayDates.length > 0) {
       return { message: "Meal delivery is not available on UCM-closed holidays." };
+    }
+
+    if (data.deliveryDates.length > 0) {
+      const blackoutDates = new Set(await getBlackoutDates());
+      const blackedOut = data.deliveryDates.filter((d) => blackoutDates.has(d));
+      if (blackedOut.length > 0) {
+        return { message: "Meal delivery is not available on the selected holiday dates. Please choose another date or request frozen meals." };
+      }
     }
 
     if (data.veganQuantity > 0) {
@@ -73,6 +98,32 @@ export async function submitMealSignup(
           },
         };
       }
+    }
+
+    // Validate frozen weeks before creating/updating the participant.
+    const requestedFrozenWeeks = [];
+    for (const weekId of frozenWeekIds) {
+      const week = await getFrozenServiceWeekById(weekId);
+      if (!week) {
+        return { errors: { frozenWeekIds: ["One of the selected frozen meal weeks no longer exists."] } };
+      }
+      if (!week.is_open) {
+        return { errors: { frozenWeekIds: [`${week.label} is no longer open for frozen meal requests.`] } };
+      }
+      const remaining = Math.max(0, week.capacity - week.plates_requested);
+      if (remaining <= 0) {
+        return { errors: { frozenWeekIds: [`${week.label} is full for frozen meal requests.`] } };
+      }
+      if (data.frozenPlateQuantity > remaining) {
+        return {
+          errors: {
+            frozenWeekIds: [
+              `${week.label} only has ${remaining} frozen plate${remaining === 1 ? "" : "s"} remaining. Please lower the plate quantity or choose another week.`,
+            ],
+          },
+        };
+      }
+      requestedFrozenWeeks.push(week);
     }
 
     const existingSignups = await getMealSignupsByEmail(data.email);
@@ -149,17 +200,59 @@ export async function submitMealSignup(
       waitlisted.push(deliveryDate);
     }
 
+    const createdFrozenWeeks: string[] = [];
+    const duplicateFrozenWeeks: string[] = [];
+    for (const week of requestedFrozenWeeks) {
+      const existingRequest = await getActiveFrozenRequestForParticipantWeek(participant.id, week.id);
+      if (existingRequest) {
+        duplicateFrozenWeeks.push(week.label);
+        continue;
+      }
+      await createFrozenMealRequest({
+        participantId: participant.id,
+        weekId: week.id,
+        plateQuantity: data.frozenPlateQuantity,
+        comments: data.comments,
+      });
+      createdFrozenWeeks.push(week.label);
+    }
+
+    // No email is sent for a frozen request at submission time. If hot meals
+    // were also requested, the normal hot confirmation email still goes out.
     await sendMealSignupConfirmation(signups, participant, waitlisted.length > 0 ? waitlisted : undefined);
 
     const formatDate = (d: string) => new Date(d).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
 
-    if (duplicateDates.length > 0) {
-      const dupFormatted = duplicateDates.map(formatDate).join(", ");
-      const addedDates = [...newDates, ...newWaitlistDates];
-      if (addedDates.length > 0) {
-        return { message: `Added: ${addedDates.map(formatDate).join(", ")}. Already signed up: ${dupFormatted}.` };
+    if (duplicateDates.length > 0 || duplicateFrozenWeeks.length > 0) {
+      const addedParts: string[] = [];
+      const addedHot = [...newDates, ...newWaitlistDates].map(formatDate).join(", ");
+      if (addedHot) addedParts.push(addedHot);
+      if (createdFrozenWeeks.length > 0) addedParts.push(`Frozen: ${createdFrozenWeeks.join(", ")}`);
+
+      const dupParts: string[] = [];
+      if (duplicateDates.length > 0) dupParts.push(duplicateDates.map(formatDate).join(", "));
+      if (duplicateFrozenWeeks.length > 0) dupParts.push(`Frozen: ${duplicateFrozenWeeks.join(", ")}`);
+
+      if (addedParts.length === 0) {
+        return { message: `You were already signed up for: ${dupParts.join("; ")}.` };
       }
-      return { message: `You were already signed up for: ${dupFormatted}.` };
+      return { message: `Added: ${addedParts.join("; ")}. Already signed up: ${dupParts.join("; ")}.` };
+    }
+
+    const hotRequested = signups.length > 0 || waitlisted.length > 0;
+    const frozenRequested = createdFrozenWeeks.length > 0;
+
+    if (frozenRequested && !hotRequested) {
+      return { message: "frozen_success", frozenWeeks: createdFrozenWeeks.join(", ") };
+    }
+
+    if (frozenRequested && hotRequested) {
+      return {
+        message: "combined_success",
+        selectedDate: newDates.map(formatDate).join(", "),
+        waitlistedDates: newWaitlistDates.map(formatDate).join(", "),
+        frozenWeeks: createdFrozenWeeks.join(", "),
+      };
     }
 
     if (signups.length > 0 && waitlisted.length === 0) {

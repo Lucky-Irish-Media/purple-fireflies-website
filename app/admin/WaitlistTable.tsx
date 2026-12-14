@@ -2,7 +2,7 @@
 
 import { useMemo, useTransition, useState, useActionState } from "react";
 import { useRouter } from "next/navigation";
-import type { WaitlistEntryWithParticipant } from "@/app/lib/definitions";
+import type { WaitlistEntryWithParticipant, FrozenServiceWeekWithCount } from "@/app/lib/definitions";
 import { DataTable } from "./components/DataTable";
 import { Modal } from "./components/Modal";
 import { formatDate, formatPhone, formatDateTime, getDeliveryDayBadge, getWaitlistStatusBadge, DeliveryDateFilter, deliveryDateFilterFn, requesterFilterFn, mealsFilterFn } from "./lib/utils";
@@ -19,6 +19,23 @@ const STATE_OPTIONS = [
 ];
 
 const columnHelper = createColumnHelper<WaitlistEntryWithParticipant>();
+
+function getWeekEnd(weekStart: string): string {
+  const d = new Date(weekStart + "T00:00:00");
+  d.setDate(d.getDate() + 6);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function findDefaultFrozenWeekId(
+  entry: WaitlistEntryWithParticipant,
+  weeks: FrozenServiceWeekWithCount[],
+): number | undefined {
+  const containing = weeks.find(
+    (week) => entry.delivery_date >= week.week_start && entry.delivery_date <= getWeekEnd(week.week_start),
+  );
+  if (containing) return containing.id;
+  return (weeks.find((week) => week.is_open === 1) ?? weeks[0])?.id;
+}
 
 function StatusFilter({ column }: { column: any }) {
   const value = column.getFilterValue() as string | undefined;
@@ -242,10 +259,18 @@ function WaitlistFormFields({ state, entry, formPending, editing }: {
   );
 }
 
-export function WaitlistTable({ initialData }: { initialData: WaitlistEntryWithParticipant[] }) {
+export function WaitlistTable({
+  initialData,
+  frozenWeeks = [],
+}: {
+  initialData: WaitlistEntryWithParticipant[];
+  frozenWeeks?: FrozenServiceWeekWithCount[];
+}) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [selectedEntry, setSelectedEntry] = useState<WaitlistEntryWithParticipant | null>(null);
+  const [convertMode, setConvertMode] = useState<"hot" | "frozen">("hot");
+  const [convertMessage, setConvertMessage] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [duplicateModalOpen, setDuplicateModalOpen] = useState(false);
   const [duplicatingEntry, setDuplicatingEntry] = useState<WaitlistEntryWithParticipant | null>(null);
@@ -377,7 +402,11 @@ export function WaitlistTable({ initialData }: { initialData: WaitlistEntryWithP
         return (
           <div className="flex gap-1.5">
             <button
-              onClick={() => setSelectedEntry(entry)}
+              onClick={() => {
+                setSelectedEntry(entry);
+                setConvertMode("hot");
+                setConvertMessage(null);
+              }}
               className="rounded-lg border border-primary/10 px-3 py-1.5 text-xs font-medium text-foreground hover:bg-primary/5 transition-colors"
             >
               Convert to Signup
@@ -433,8 +462,11 @@ export function WaitlistTable({ initialData }: { initialData: WaitlistEntryWithP
       const result = await convertWaitlistToSignupAction(formData);
       if (result.success) {
         setSelectedEntry(null);
+        setConvertMessage(null);
+        setActionMessage(result.message);
         router.refresh();
       } else {
+        setConvertMessage(result.message);
         setActionMessage(result.message);
       }
     });
@@ -476,51 +508,135 @@ export function WaitlistTable({ initialData }: { initialData: WaitlistEntryWithP
       />
 
       {selectedEntry && (
-        <Modal open={true} onClose={() => setSelectedEntry(null)} title="Convert to Signup">
+        <Modal
+          open={true}
+          onClose={() => {
+            setSelectedEntry(null);
+            setConvertMessage(null);
+          }}
+          title="Convert to Signup"
+        >
           <div className="space-y-4">
             <p className="text-sm text-text-secondary">
-              Create a meal signup for <strong>{selectedEntry.participant_name}</strong> on <strong>{formatDate(selectedEntry.delivery_date)}</strong>.
+              Convert the waitlist entry for <strong>{selectedEntry.participant_name}</strong> on <strong>{formatDate(selectedEntry.delivery_date)}</strong>.
             </p>
-            <form action={handleConvert} className="space-y-3">
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setConvertMode("hot");
+                  setConvertMessage(null);
+                }}
+                className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
+                  convertMode === "hot"
+                    ? "border-primary bg-primary/10 text-foreground"
+                    : "border-primary/10 text-text-secondary hover:bg-primary/5"
+                }`}
+              >
+                Hot Signup
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConvertMode("frozen");
+                  setConvertMessage(null);
+                }}
+                className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
+                  convertMode === "frozen"
+                    ? "border-primary bg-primary/10 text-foreground"
+                    : "border-primary/10 text-text-secondary hover:bg-primary/5"
+                }`}
+              >
+                Frozen Request
+              </button>
+            </div>
+            <form action={handleConvert} key={convertMode} className="space-y-3">
               <input type="hidden" name="waitlistId" value={selectedEntry.id} />
-              <div className="space-y-1">
-                <label className="block text-sm font-medium text-foreground">Regular meals</label>
-                <select
-                  name="regularQuantity"
-                  defaultValue={selectedEntry.regular_quantity}
-                  className="w-full rounded border border-primary/10 bg-background px-3 py-2 text-sm text-foreground"
-                >
-                  <option value={0}>0</option>
-                  <option value={1}>1</option>
-                  <option value={2}>2</option>
-                </select>
-              </div>
-              <div className="space-y-1">
-                <label className="block text-sm font-medium text-foreground">Vegan / GF meals</label>
-                <select
-                  name="veganQuantity"
-                  defaultValue={selectedEntry.vegan_quantity}
-                  className="w-full rounded border border-primary/10 bg-background px-3 py-2 text-sm text-foreground"
-                >
-                  <option value={0}>0</option>
-                  <option value={1}>1</option>
-                  <option value={2}>2</option>
-                </select>
-              </div>
+              <input type="hidden" name="mode" value={convertMode} />
+              {convertMode === "hot" ? (
+                <>
+                  <div className="space-y-1">
+                    <label className="block text-sm font-medium text-foreground">Regular meals</label>
+                    <select
+                      name="regularQuantity"
+                      defaultValue={selectedEntry.regular_quantity}
+                      className="w-full rounded border border-primary/10 bg-background px-3 py-2 text-sm text-foreground"
+                    >
+                      <option value={0}>0</option>
+                      <option value={1}>1</option>
+                      <option value={2}>2</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-sm font-medium text-foreground">Vegan / GF meals</label>
+                    <select
+                      name="veganQuantity"
+                      defaultValue={selectedEntry.vegan_quantity}
+                      className="w-full rounded border border-primary/10 bg-background px-3 py-2 text-sm text-foreground"
+                    >
+                      <option value={0}>0</option>
+                      <option value={1}>1</option>
+                      <option value={2}>2</option>
+                    </select>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="space-y-1">
+                    <label className="block text-sm font-medium text-foreground">Frozen plates</label>
+                    <input
+                      name="plateQuantity"
+                      type="number"
+                      min={1}
+                      max={10}
+                      required
+                      defaultValue={Math.min(10, Math.max(1, selectedEntry.regular_quantity + selectedEntry.vegan_quantity))}
+                      className="w-full rounded border border-primary/10 bg-background px-3 py-2 text-sm text-foreground"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-sm font-medium text-foreground">Frozen meal week</label>
+                    {frozenWeeks.length > 0 ? (
+                      <select
+                        name="weekId"
+                        defaultValue={findDefaultFrozenWeekId(selectedEntry, frozenWeeks)}
+                        className="w-full rounded border border-primary/10 bg-background px-3 py-2 text-sm text-foreground"
+                      >
+                        {frozenWeeks.map((week) => (
+                          <option key={week.id} value={week.id}>
+                            {week.label}{week.is_open === 1 ? "" : " - Closed"}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <p className="text-sm text-red-500">No frozen meal weeks exist yet.</p>
+                    )}
+                  </div>
+                  <p className="text-xs text-text-secondary">
+                    Creates a pending frozen request with the waitlist comments. Frozen requests skip the hot delivery date capacity check.
+                  </p>
+                </>
+              )}
+              {convertMessage && (
+                <p className="text-sm text-red-500" role="alert">{convertMessage}</p>
+              )}
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setSelectedEntry(null)}
+                  onClick={() => {
+                    setSelectedEntry(null);
+                    setConvertMessage(null);
+                  }}
                   className="rounded-lg border border-primary/10 px-4 py-2 text-sm text-foreground hover:bg-primary/5"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={isPending}
+                  disabled={isPending || (convertMode === "frozen" && frozenWeeks.length === 0)}
                   className="rounded-lg bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90 disabled:opacity-50"
                 >
-                  {isPending ? "Converting..." : "Convert & Sign Up"}
+                  {isPending ? "Converting..." : convertMode === "frozen" ? "Convert to Frozen Request" : "Convert & Sign Up"}
                 </button>
               </div>
             </form>
