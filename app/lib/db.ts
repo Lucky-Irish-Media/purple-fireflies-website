@@ -41,6 +41,8 @@ import type {
   VolunteerSignup,
   VolunteerSignupWithParticipant,
   VolunteerSignupWithDay,
+  VolunteerInterest,
+  VolunteerInterestStatus,
 } from "@/app/lib/definitions";
 import { getDeliveryDay, getMealsCapForDate, type DeliveryDay } from "@/app/lib/delivery-day";
 
@@ -1378,6 +1380,53 @@ export async function getLegalObserverSignups(): Promise<LegalObserverSignup[]> 
     )
     .all<LegalObserverSignup>();
   return result.results || [];
+}
+
+export async function createVolunteerInterestSignup(data: {
+  name: string;
+  email: string;
+  phone: string;
+  interests: string[];
+  timeCommitment: string;
+  comments?: string;
+}): Promise<VolunteerInterest> {
+  const db = await getDB();
+  const result = await db
+    .prepare(
+      `INSERT INTO volunteer_interest_signups (name, email, phone, interests, time_commitment, comments, status)
+       VALUES (?, ?, ?, ?, ?, ?, 'new')
+       RETURNING *`
+    )
+    .bind(
+      data.name,
+      data.email,
+      data.phone,
+      JSON.stringify(data.interests),
+      data.timeCommitment,
+      data.comments || null
+    )
+    .first<VolunteerInterest>();
+  if (!result) throw new Error("Failed to create volunteer interest signup");
+  return result;
+}
+
+export async function getVolunteerInterestSignups(): Promise<VolunteerInterest[]> {
+  const db = await getDB();
+  const result = await db
+    .prepare("SELECT * FROM volunteer_interest_signups ORDER BY created_at DESC, id DESC")
+    .all<VolunteerInterest>();
+  return result.results || [];
+}
+
+export async function updateVolunteerInterestStatus(
+  id: number,
+  status: VolunteerInterestStatus
+): Promise<void> {
+  const db = await getDB();
+  await db
+    .prepare("UPDATE volunteer_interest_signups SET status = ?, updated_at = datetime('now') WHERE id = ?")
+    .bind(status, id)
+    .run();
 }
 
 export async function createLegalObserverRequest(data: {

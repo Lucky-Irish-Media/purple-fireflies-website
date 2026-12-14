@@ -58,12 +58,6 @@ export default async function Home() {
       >
         <div className="px-4 pt-20 pb-0 text-center">
         <div className="max-w-2xl mx-auto animate-fade-in-up">
-          <span
-            className="inline-block rounded-full px-4 py-1.5 text-sm font-semibold text-white mb-5"
-            style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.25)" }}
-          >
-            Community First
-          </span>
           <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-white leading-tight mb-4">
             Empowering neighbors,<br className="hidden sm:block" /> building lasting change
           </h1>

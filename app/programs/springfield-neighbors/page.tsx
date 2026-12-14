@@ -85,20 +85,6 @@ export default async function SpringfieldNeighborsPage() {
       >
         <div className="px-4 pt-16 pb-0 text-center">
           <div className="max-w-2xl mx-auto">
-            <div className="flex justify-center gap-2 mb-5">
-            <span
-              className="inline-block rounded-full px-4 py-1.5 text-sm font-semibold text-white"
-              style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.25)" }}
-            >
-              Programs
-            </span>
-            <span
-              className="inline-block rounded-full px-4 py-1.5 text-sm font-semibold text-white"
-              style={{ background: "#F59E0B" }}
-            >
-              Collaboration
-            </span>
-          </div>
             <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-white leading-tight mb-4">
               Springfield Neighbors
             </h1>

@@ -152,12 +152,6 @@ export default async function CommunityPetsPage() {
       >
         <div className="px-4 pt-16 pb-12 text-center">
           <div className="mx-auto max-w-2xl">
-            <span
-              className="mb-5 inline-block rounded-full px-4 py-1.5 text-sm font-semibold text-white"
-              style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.25)" }}
-            >
-              Sponsor a Pet Program
-            </span>
             <h1 className="mb-4 text-4xl font-bold leading-tight tracking-tight text-white sm:text-5xl">
               Sponsor a Pet Program
             </h1>

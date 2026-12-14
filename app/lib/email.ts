@@ -7,6 +7,7 @@ import {
 } from "@/app/lib/community-pets-config";
 import { readEnvVar } from "@/app/lib/env";
 import { absolutizeHtmlUrls, getSiteUrl, normalizeQuillLists } from "@/app/lib/html";
+import { interestLabel, type InterestValue } from "@/app/lib/volunteer-interests";
 
 export async function sendMealSignupConfirmation(signups: MealSignup[], participant: Participant, waitlistedDates?: string[]): Promise<void> {
   if (signups.length === 0 && (!waitlistedDates || waitlistedDates.length === 0)) return;
@@ -432,6 +433,30 @@ Nothing is published without your written consent.
 Take care,
 Purple Fireflies`;
   await sendEmail({ to: params.to, subject: `We received your Sponsor a Pet application for ${params.petName}`, text });
+}
+
+export async function sendVolunteerInterestConfirmationEmail(params: {
+  to: string;
+  name: string;
+  interests: string[];
+}): Promise<void> {
+  const interestList = params.interests
+    .map((value) => interestLabel(value as InterestValue))
+    .map((label) => `- ${label}`)
+    .join("\n");
+  const text = `Hi ${params.name},
+
+Thank you for raising your hand to help Purple Fireflies. We received your interest in:
+
+${interestList}
+
+A real person on our team reads every note. We will reach out soon with a concrete next step: a training date, a shift you can claim, or just a conversation about where you fit best.
+
+If you need us sooner, reply to this email or call (740) 819-4003.
+
+With gratitude,
+Purple Fireflies`;
+  await sendEmail({ to: params.to, subject: "We got your note about getting involved", text });
 }
 
 function formatUsd(cents: number): string {
