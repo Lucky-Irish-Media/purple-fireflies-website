@@ -5,6 +5,7 @@
   --foreground: #111827;
   --card: #FFFFFF;
   --primary: #7C3AED;
+  --primary-foreground: #FFFFFF;
   --primary-dark: #5B21B6;
   --accent: #F59E0B;
   --text-secondary: #6B7280;
@@ -15,6 +16,7 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
   --color-primary-dark: var(--primary-dark);
   --color-accent: var(--accent);
   --color-text-secondary: var(--text-secondary);

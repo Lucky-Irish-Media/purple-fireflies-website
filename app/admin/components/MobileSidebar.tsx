@@ -15,6 +15,7 @@ const navLinks = [
   { href: "/admin/events", label: "Events", section: true },
   { href: "/admin/news", label: "News", section: true },
   { href: "/admin/newsletters", label: "Newsletters", section: true },
+  { href: "/admin/volunteer-interests", label: "Volunteer Interests", section: true },
   { type: "heading", label: "Reports" },
   { href: "/admin/reports", label: "Meal Delivery Reports", section: true },
   { type: "heading", label: "Administration" },

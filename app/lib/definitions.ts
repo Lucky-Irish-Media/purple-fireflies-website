@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { DeliveryDay } from "@/app/lib/delivery-day";
+import { INTEREST_VALUES, TIME_COMMITMENT_VALUES } from "@/app/lib/volunteer-interests";
 
 export const LoginFormSchema = z.object({
   email: z.string().email({ message: "Please enter a valid email." }).trim(),
@@ -74,6 +75,46 @@ export type MealSignupFormState =
 export type DriverVolunteerFormState =
   | { errors?: { name?: string[]; email?: string[]; phone?: string[]; onSignal?: string[]; deliveryDates?: string[]; regions?: string[]; driverLicenseNumber?: string[]; licenseState?: string[]; vehicle?: string[]; licensePlate?: string[]; emergencyContactName?: string[]; emergencyContactPhone?: string[]; signature?: string[]; waiverAcknowledged?: string[] }; message?: string; selectedDates?: string; accountCreated?: boolean }
   | undefined;
+
+export const VolunteerInterestSchema = z.object({
+  name: z.string().min(1, { message: "Name is required." }).trim(),
+  email: z.string().email({ message: "Please enter a valid email." }).trim(),
+  phone: z.string().regex(phoneRegex, { message: "Please enter a valid phone number." }).trim(),
+  interests: z.array(z.enum(INTEREST_VALUES)).min(1, { message: "Pick at least one way to help, or choose 'Not sure yet, let's talk'." }),
+  timeCommitment: z.enum(TIME_COMMITMENT_VALUES, { message: "Please pick roughly how much time you have to give." }),
+  comments: z.string().optional(),
+});
+
+export type VolunteerInterestFormState =
+  | {
+      errors?: {
+        name?: string[];
+        email?: string[];
+        phone?: string[];
+        interests?: string[];
+        timeCommitment?: string[];
+        comments?: string[];
+      };
+      message?: string;
+      success?: boolean;
+      name?: string;
+    }
+  | undefined;
+
+export type VolunteerInterestStatus = "new" | "contacted" | "matched";
+
+export interface VolunteerInterest {
+  id: number;
+  name: string;
+  email: string;
+  phone: string;
+  interests: string;
+  time_commitment: string;
+  comments: string | null;
+  status: VolunteerInterestStatus;
+  created_at: string;
+  updated_at: string;
+}
 
 export const VolunteerProfileSchema = z.object({
   name: z.string().min(1, { message: "Name is required." }).trim(),

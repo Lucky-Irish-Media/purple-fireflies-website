@@ -12,6 +12,7 @@ const navLinks = [
   { href: "/admin/events", label: "Events" },
   { href: "/admin/news", label: "News" },
   { href: "/admin/newsletters", label: "Newsletters" },
+  { href: "/admin/volunteer-interests", label: "Volunteer Interests" },
   { href: "/admin/reports", label: "Reports" },
   { href: "/admin/users", label: "Users" },
 ];
