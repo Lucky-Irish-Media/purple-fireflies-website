@@ -464,7 +464,7 @@ export function MealSignupForm({
             </>
           ) : (
             <div className="rounded-lg bg-amber-50 p-4 text-amber-700" role="note">
-              Hot meal delivery dates are unavailable during this holiday period. You can still request frozen meals
+              Hot meals are not currently available. You can still request frozen meals
               {frozenWeeks.length > 0 ? " below" : ""}.
             </div>
           )}
