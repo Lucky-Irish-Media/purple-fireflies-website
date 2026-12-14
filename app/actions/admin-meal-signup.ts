@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { verifySession } from "@/app/lib/dal";
-import { createMealSignup, updateMealSignup, getMealSignupsWithAssignments, getParticipantByEmail, createParticipant, updateParticipant, getMealSignupById, getMealSignupsByParticipantAndDate, getMealSignupCountForDate } from "@/app/lib/db";
+import { createMealSignup, updateMealSignup, getMealSignupsWithAssignments, getParticipantByEmail, createParticipant, updateParticipant, getMealSignupById, getMealSignupsByParticipantAndDate, getMealSignupCountForDate, deleteMealSignup } from "@/app/lib/db";
 import { getMealsCapForDate } from "@/app/lib/delivery-day";
 import type { MealSignupWithAssignment } from "@/app/lib/definitions";
 
@@ -357,6 +357,32 @@ export async function updateMealSignupFieldAction(formData: FormData): Promise<{
   }
 }
 
+
+export async function deleteMealSignupAction(
+  id: number,
+): Promise<{ success: boolean; message: string }> {
+  try {
+    await verifySession();
+    if (!id) {
+      return { success: false, message: "Missing signup ID." };
+    }
+    const existing = await getMealSignupById(id);
+    if (!existing) {
+      return { success: false, message: "Signup not found." };
+    }
+    await deleteMealSignup(id);
+    revalidatePath("/admin/programs/meal-delivery");
+    return {
+      success: true,
+      message: existing.meal_kind === "frozen"
+        ? "Frozen meal signup deleted and its frozen request marked cancelled."
+        : "Signup deleted.",
+    };
+  } catch (e) {
+    console.error("deleteMealSignup action error:", e);
+    return { success: false, message: "Failed to delete signup. Please try again." };
+  }
+}
 
 export async function getMealSignupsByDateRangeAction(
   startDate: string,
