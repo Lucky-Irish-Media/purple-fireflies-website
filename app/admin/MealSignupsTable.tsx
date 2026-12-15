@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { MealSignupWithAssignment } from "@/app/lib/definitions";
 import type { DriverVolunteerWithParticipant } from "@/app/lib/definitions";
 import { assignDriverAction } from "@/app/actions/assignments";
+import { alwaysAvailableDriverOptionValue, type AlwaysAvailableDriverOption } from "@/app/lib/always-available-drivers";
 import { updateMealSignupFieldAction } from "@/app/actions/admin-meal-signup";
 import { createMealSignupAction, updateMealSignupAction, duplicateMealSignupAction, updateMealSignupStatusAction, deleteMealSignupAction, getMealSignupsByDateRangeAction, type AdminMealSignupActionState } from "@/app/actions/admin-meal-signup";
 import { DataTable } from "./components/DataTable";
@@ -95,27 +96,49 @@ function MealsFilter({ column }: { column: any }) {
 
 const columnHelper = createColumnHelper<MealSignupWithAssignment>();
 
-function DriverSelectCell({ row, drivers, isPending, onAssign }: {
+function DriverSelectCell({ row, drivers, alwaysAvailableDrivers, isPending, onAssign }: {
   row: { original: MealSignupWithAssignment };
   drivers: DriverVolunteerWithParticipant[];
+  alwaysAvailableDrivers: AlwaysAvailableDriverOption[];
   isPending: boolean;
   onAssign: (mealSignupId: number, driverVolunteerId: string) => void;
 }) {
   const signup = row.original;
-  const availableDrivers = useMemo(
-    () => drivers.filter((d) => d.delivery_date === signup.delivery_date),
-    [drivers, signup.delivery_date]
+  const alwaysAvailableEmails = useMemo(
+    () => new Set(alwaysAvailableDrivers.map((d) => d.email.toLowerCase())),
+    [alwaysAvailableDrivers]
   );
+  const availableDrivers = useMemo(
+    () => drivers.filter(
+      (d) =>
+        d.delivery_date === signup.delivery_date &&
+        !alwaysAvailableEmails.has(d.participant_email.toLowerCase())
+    ),
+    [drivers, signup.delivery_date, alwaysAvailableEmails]
+  );
+  const selectedValue = signup.driver_id
+    ? signup.driver_email && alwaysAvailableEmails.has(signup.driver_email.toLowerCase())
+      ? alwaysAvailableDriverOptionValue(signup.driver_email)
+      : String(signup.driver_id)
+    : "0";
 
   return (
     <div>
       <select
-        value={signup.driver_id ? String(signup.driver_id) : "0"}
+        value={selectedValue}
         onChange={(e) => onAssign(signup.id, e.target.value)}
         disabled={isPending}
         className="text-sm border border-primary/20 rounded px-2 py-1 bg-background text-foreground max-w-[140px]"
       >
         <option value="0">—</option>
+        {alwaysAvailableDrivers.map((d) => {
+          const value = alwaysAvailableDriverOptionValue(d.email);
+          return (
+            <option key={value} value={value}>
+              {d.name}
+            </option>
+          );
+        })}
         {availableDrivers.map((d) => (
           <option key={d.id} value={d.id}>
             {d.participant_name}
@@ -365,9 +388,11 @@ function SignupFormFields({ state, signup, formPending, editing }: {
 export default function MealSignupsTable({
   initialData,
   drivers,
+  alwaysAvailableDrivers,
 }: {
   initialData: MealSignupWithAssignment[];
   drivers: DriverVolunteerWithParticipant[];
+  alwaysAvailableDrivers: AlwaysAvailableDriverOption[];
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -539,14 +564,35 @@ export default function MealSignupsTable({
         setSignups((prev) =>
           prev.map((s) => {
             if (s.id !== mealSignupId) return s;
-            const driverId = driverVolunteerId === "0" ? null : Number(driverVolunteerId);
-            const driver = driverId ? drivers.find((d) => d.id === driverId) : null;
+            if (driverVolunteerId === "0") {
+              return {
+                ...s,
+                driver_id: null,
+                driver_email: null,
+                driver_name: null,
+                driver_phone: null,
+                assignment_id: null,
+              };
+            }
+            if (result.driver) {
+              return {
+                ...s,
+                driver_id: result.driver.id,
+                driver_email: result.driver.email,
+                driver_name: result.driver.name,
+                driver_phone: result.driver.phone,
+                assignment_id: s.assignment_id ?? 0,
+              };
+            }
+            const driverId = Number(driverVolunteerId);
+            const driver = Number.isFinite(driverId) ? drivers.find((d) => d.id === driverId) : null;
             return {
               ...s,
-              driver_id: driverId,
-              driver_name: driver?.participant_name ?? null,
-              driver_phone: driver?.participant_phone ?? null,
-              assignment_id: driverId ? (s.assignment_id ?? 0) : null,
+              driver_id: Number.isFinite(driverId) ? driverId : s.driver_id,
+              driver_email: driver?.participant_email ?? s.driver_email,
+              driver_name: driver?.participant_name ?? s.driver_name,
+              driver_phone: driver?.participant_phone ?? s.driver_phone,
+              assignment_id: s.assignment_id ?? 0,
             };
           })
         );
@@ -660,6 +706,7 @@ export default function MealSignupsTable({
         <DriverSelectCell
           row={info.row}
           drivers={drivers}
+          alwaysAvailableDrivers={alwaysAvailableDrivers}
           isPending={isPending}
           onAssign={handleAssignment}
         />
@@ -759,7 +806,7 @@ export default function MealSignupsTable({
         );
       },
     }),
-  ] as const, [drivers, isPending, handleAssignment, duplicateAction, statusPending, handleStatusChange, reloadLoadedRange, handleDelete]);
+  ] as const, [drivers, alwaysAvailableDrivers, isPending, handleAssignment, duplicateAction, statusPending, handleStatusChange, reloadLoadedRange, handleDelete]);
 
   const typedColumns = columns as unknown as ColumnDef<MealSignupWithAssignment, unknown>[];
 

@@ -11,6 +11,7 @@ import type {
   FrozenMealRequestWithDetails,
   BlackoutDeliveryDate,
 } from "@/app/lib/definitions";
+import type { AlwaysAvailableDriverOption } from "@/app/lib/always-available-drivers";
 import MealSignupsTable from "../../MealSignupsTable";
 import DriverVolunteersTable from "../../DriverVolunteersTable";
 import { WaitlistTable } from "../../WaitlistTable";
@@ -39,6 +40,7 @@ const tabs: Tab[] = [
 interface Props {
   mealSignups: MealSignupWithAssignment[];
   driverVolunteers: DriverVolunteerWithParticipant[];
+  alwaysAvailableDrivers: AlwaysAvailableDriverOption[];
   deliverySignups: DeliverySignupOverview[];
   waitlistEntries: WaitlistEntryWithParticipant[];
   deliveryDays: DeliveryDayOverview[];
@@ -51,6 +53,7 @@ interface Props {
 export default function MealDeliveryTabs({
   mealSignups,
   driverVolunteers,
+  alwaysAvailableDrivers,
   deliverySignups,
   waitlistEntries,
   deliveryDays,
@@ -81,7 +84,7 @@ export default function MealDeliveryTabs({
 
       {activeTab === "signups" && (
         <section>
-          <MealSignupsTable initialData={mealSignups} drivers={driverVolunteers} />
+          <MealSignupsTable initialData={mealSignups} drivers={driverVolunteers} alwaysAvailableDrivers={alwaysAvailableDrivers} />
         </section>
       )}
 

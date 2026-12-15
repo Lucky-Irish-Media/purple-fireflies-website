@@ -393,6 +393,7 @@ export interface MealSignupWithAssignment extends MealSignupWithParticipant {
   driver_id: number | null;
   driver_name: string | null;
   driver_phone: string | null;
+  driver_email: string | null;
 }
 
 export interface AssignedRecipient {

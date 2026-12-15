@@ -2,6 +2,7 @@ import MealDeliveryTabs from "./MealDeliveryTabs";
 import {
   getMealSignupsWithAssignments,
   getDriverVolunteers,
+  getAlwaysAvailableDriverOptions,
   getDeliverySignups,
   getWaitlistEntries,
   getMealSignupCountsByDate,
@@ -34,6 +35,7 @@ export default async function AdminMealDeliveryPage() {
   const [
     mealSignups,
     driverVolunteers,
+    alwaysAvailableDrivers,
     deliverySignups,
     waitlistEntries,
     dateCounts,
@@ -45,6 +47,7 @@ export default async function AdminMealDeliveryPage() {
   ] = await Promise.all([
     getMealSignupsWithAssignments(),
     getDriverVolunteers(),
+    getAlwaysAvailableDriverOptions(),
     getDeliverySignups(),
     getWaitlistEntries(),
     getMealSignupCountsByDate(),
@@ -72,6 +75,7 @@ export default async function AdminMealDeliveryPage() {
       <MealDeliveryTabs
         mealSignups={mealSignups}
         driverVolunteers={driverVolunteers}
+        alwaysAvailableDrivers={alwaysAvailableDrivers}
         deliverySignups={deliverySignups}
         waitlistEntries={waitlistEntries}
         deliveryDays={deliveryDays}

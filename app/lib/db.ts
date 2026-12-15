@@ -52,6 +52,7 @@ import type {
   BlackoutDeliveryDate,
 } from "@/app/lib/definitions";
 import { getDeliveryDay, getMealsCapForDate, formatFrozenWeekLabel, type DeliveryDay } from "@/app/lib/delivery-day";
+import { ALWAYS_AVAILABLE_DRIVERS, getAlwaysAvailableDriverByEmail, type AlwaysAvailableDriverOption } from "@/app/lib/always-available-drivers";
 
 async function getDB(): Promise<D1Database> {
   const { env } = await getCloudflareContext({ async: true });
@@ -424,6 +425,87 @@ export async function getDriverVolunteers(): Promise<DriverVolunteerWithParticip
   return result.results || [];
 }
 
+export async function getAlwaysAvailableDriverOptions(): Promise<AlwaysAvailableDriverOption[]> {
+  const db = await getDB();
+  const options: AlwaysAvailableDriverOption[] = [];
+  for (const config of ALWAYS_AVAILABLE_DRIVERS) {
+    const participant = await db
+      .prepare("SELECT name, phone FROM participants WHERE LOWER(email) = LOWER(?)")
+      .bind(config.email)
+      .first<{ name: string; phone: string }>();
+    options.push({
+      email: config.email,
+      name: participant?.name?.trim() || config.name,
+      phone: participant?.phone || "",
+    });
+  }
+  return options;
+}
+
+export async function ensureAlwaysAvailableDriverVolunteer(
+  email: string,
+  deliveryDate: string
+): Promise<{ id: number; participant_id: number; name: string; email: string; phone: string }> {
+  const config = getAlwaysAvailableDriverByEmail(email);
+  if (!config) throw new Error("Not an always-available driver");
+
+  const db = await getDB();
+  let participant = await db
+    .prepare("SELECT id, name, email, phone FROM participants WHERE LOWER(email) = LOWER(?)")
+    .bind(config.email)
+    .first<{ id: number; name: string; email: string; phone: string }>();
+
+  if (!participant) {
+    await db
+      .prepare(
+        `INSERT INTO participants (name, email, phone, address1, city, state, zip_code, contact_method, updated_at)
+         VALUES (?, ?, '', '', '', 'OH', '', 'call', datetime('now'))
+         ON CONFLICT(email) DO NOTHING`
+      )
+      .bind(config.name, config.email)
+      .run();
+    participant = await db
+      .prepare("SELECT id, name, email, phone FROM participants WHERE LOWER(email) = LOWER(?)")
+      .bind(config.email)
+      .first<{ id: number; name: string; email: string; phone: string }>();
+  }
+  if (!participant) throw new Error("Failed to ensure always-available driver participant");
+
+  let volunteer = await db
+    .prepare(
+      `SELECT id FROM driver_volunteers
+       WHERE participant_id = ? AND delivery_date = ?
+       ORDER BY id ASC LIMIT 1`
+    )
+    .bind(participant.id, deliveryDate)
+    .first<{ id: number }>();
+
+  if (!volunteer) {
+    volunteer = await db
+      .prepare(
+        `INSERT INTO driver_volunteers (participant_id, on_signal, regions, delivery_day, delivery_date)
+         VALUES (?, 'yes', ?, ?, ?)
+         RETURNING id`
+      )
+      .bind(
+        participant.id,
+        "North, South, East, West, The Plains, Chauncey, Glouster/Jacksonville/Trimble",
+        getDeliveryDay(deliveryDate),
+        deliveryDate
+      )
+      .first<{ id: number }>();
+  }
+  if (!volunteer) throw new Error("Failed to ensure always-available driver row");
+
+  return {
+    id: volunteer.id,
+    participant_id: participant.id,
+    name: participant.name?.trim() || config.name,
+    email: participant.email,
+    phone: participant.phone || "",
+  };
+}
+
 export async function getDriverVolunteersByEmailOrPhone(email: string, phone: string): Promise<DriverVolunteerWithParticipant[]> {
   const db = await getDB();
   const today = new Date().toISOString().split("T")[0];
@@ -665,7 +747,7 @@ export async function getMealSignupsWithAssignments(options?: {
     .prepare(
       `SELECT ${MEAL_SIGNUP_SELECT}, ${PARTICIPANT_SELECT},
                da.id as assignment_id, da.driver_volunteer_id as driver_id,
-               dp.name as driver_name, dp.phone as driver_phone
+               dp.name as driver_name, dp.phone as driver_phone, dp.email as driver_email
        FROM meal_signups ms
        JOIN participants p ON ms.participant_id = p.id
        LEFT JOIN delivery_assignments da ON ms.id = da.meal_signup_id
