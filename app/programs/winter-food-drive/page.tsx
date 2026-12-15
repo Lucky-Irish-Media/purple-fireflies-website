@@ -30,9 +30,6 @@ export default async function WinterFoodDrivePage() {
           <p className="text-lg text-text-secondary leading-relaxed">
             When Athens restaurants and establishments slow down in winter, less surplus food is available to rescue and share with our community. Together, we can help fill the gap.
           </p>
-          <p className="text-text-secondary">
-            Drop-off: Wednesdays, 1:00 PM to 3:00 PM at AceNet. Dropbox locations: Kindred and Seamans.
-          </p>
           {/* CTA cards */}
           <h2 className="text-2xl font-bold text-foreground mb-6">Get Involved</h2>
           <div className="grid gap-6 sm:grid-cols-2">
