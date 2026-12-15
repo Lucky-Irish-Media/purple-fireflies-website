@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { getMyMealSignups, getMyDriverVolunteerSignups, getMyDonationSignups, getMyVolunteerMealSignups } from "@/app/actions/lookup-signups";
 import type { MealSignup, FrozenMealRequestWithDetails, DriverVolunteer, VolunteerSignupWithDay, DonationSignupWithParticipant } from "@/app/lib/definitions";
+import { formatArrivalDetails } from "@/app/lib/volunteer-day";
 
 interface LookupModalProps {
   type: "meal" | "driver" | "donation" | "volunteer-meal";
@@ -197,6 +198,17 @@ export function LookupModal({ type, onClose }: LookupModalProps) {
                   <p className="text-sm text-text-secondary">
                     Role: {signup.role} · {signup.is_group ? `Group: ${signup.group_name} (${signup.headcount})` : "Individual"} · {signup.status}
                   </p>
+                  {formatArrivalDetails({
+                    arrival_time: signup.day_arrival_time,
+                    location: signup.day_location,
+                  }) && (
+                    <p className="text-sm text-text-secondary">
+                      {formatArrivalDetails({
+                        arrival_time: signup.day_arrival_time,
+                        location: signup.day_location,
+                      })}
+                    </p>
+                  )}
                 </div>
               ))}
             <button

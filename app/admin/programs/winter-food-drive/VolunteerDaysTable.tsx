@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { VolunteerDay } from "@/app/lib/definitions";
+import { formatArrivalDetails } from "@/app/lib/volunteer-day";
 import VolunteerDaysCalendarModal from "@/components/VolunteerDaysCalendarModal";
 import {
   createVolunteerDayAction,
@@ -43,12 +44,14 @@ export default function VolunteerDaysTable({
         <h2 className="text-xl font-bold text-foreground">Add volunteer day</h2>
         <form
           action={(fd) => run(fd, createVolunteerDayAction)}
-          className="grid grid-cols-1 sm:grid-cols-4 gap-3 border border-primary/10 rounded-lg p-4"
+          className="grid grid-cols-1 sm:grid-cols-2 gap-3 border border-primary/10 rounded-lg p-4"
         >
-          <input name="date" type="date" required className="rounded border border-primary/10 bg-background px-2 py-1 text-sm" />
-          <input name="title" placeholder="Title (optional)" className="rounded border border-primary/10 bg-background px-2 py-1 text-sm" />
-          <input name="notes" placeholder="Notes" className="rounded border border-primary/10 bg-background px-2 py-1 text-sm" />
-          <button type="submit" disabled={pending} className="rounded-lg bg-primary text-white px-4 py-2 text-sm font-medium disabled:opacity-50">
+          <input name="date" type="date" aria-label="Date" required className="rounded border border-primary/10 bg-background px-2 py-1 text-sm" />
+          <input name="arrival_time" type="time" aria-label="Arrival time" required className="rounded border border-primary/10 bg-background px-2 py-1 text-sm" />
+          <input name="location" placeholder="Location / address" aria-label="Location" required className="sm:col-span-2 rounded border border-primary/10 bg-background px-2 py-1 text-sm" />
+          <input name="title" placeholder="Title (optional)" aria-label="Title" className="rounded border border-primary/10 bg-background px-2 py-1 text-sm" />
+          <input name="notes" placeholder="Notes (optional)" aria-label="Notes" className="rounded border border-primary/10 bg-background px-2 py-1 text-sm" />
+          <button type="submit" disabled={pending} className="sm:col-span-2 rounded-lg bg-primary text-white px-4 py-2 text-sm font-medium disabled:opacity-50">
             Add Day
           </button>
         </form>
@@ -100,6 +103,9 @@ export default function VolunteerDaysTable({
                       </span>
                     </div>
                     {day.title && <p className="mt-1 text-xs text-foreground">{day.title}</p>}
+                    {formatArrivalDetails(day) && (
+                      <p className="mt-1 text-xs text-text-secondary">{formatArrivalDetails(day)}</p>
+                    )}
                     {day.notes && <p className="mt-1 text-xs text-text-secondary">{day.notes}</p>}
                     <p className="mt-1 text-xs text-text-secondary">
                       Cook {Math.max(0, 5 - (slots.cooking || 0))} / Clean {Math.max(0, 5 - (slots.cleaning || 0))} / Pack {Math.max(0, 5 - (slots.packing || 0))} remaining
@@ -131,6 +137,9 @@ export default function VolunteerDaysTable({
                 Status: {selectedDay.status}
                 {selectedDay.title ? ` · ${selectedDay.title}` : ""}
               </p>
+              {formatArrivalDetails(selectedDay) && (
+                <p className="text-xs text-text-secondary">{formatArrivalDetails(selectedDay)}</p>
+              )}
               {selectedDay.notes && <p className="text-xs text-text-secondary">{selectedDay.notes}</p>}
             </div>
             <div className="flex gap-2 flex-wrap">
@@ -163,17 +172,19 @@ export default function VolunteerDaysTable({
           {editing && (
             <form
               action={(fd) => run(fd, updateVolunteerDayAction)}
-              className="grid grid-cols-1 sm:grid-cols-4 gap-3 border-t border-primary/10 pt-3"
+              className="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-primary/10 pt-3"
             >
               <input type="hidden" name="id" value={selectedDay.id} />
-              <input name="date" type="date" defaultValue={selectedDay.date} className="rounded border border-primary/10 bg-background px-2 py-1 text-sm" />
-              <input name="title" defaultValue={selectedDay.title || ""} placeholder="Title" className="rounded border border-primary/10 bg-background px-2 py-1 text-sm" />
-              <input name="notes" defaultValue={selectedDay.notes || ""} placeholder="Notes" className="rounded border border-primary/10 bg-background px-2 py-1 text-sm" />
-              <select name="status" defaultValue={selectedDay.status} className="rounded border border-primary/10 bg-background px-2 py-1 text-sm">
+              <input name="date" type="date" aria-label="Date" defaultValue={selectedDay.date} required className="rounded border border-primary/10 bg-background px-2 py-1 text-sm" />
+              <input name="arrival_time" type="time" aria-label="Arrival time" defaultValue={selectedDay.arrival_time || ""} required className="rounded border border-primary/10 bg-background px-2 py-1 text-sm" />
+              <input name="location" aria-label="Location" defaultValue={selectedDay.location || ""} placeholder="Location / address" required className="sm:col-span-2 rounded border border-primary/10 bg-background px-2 py-1 text-sm" />
+              <input name="title" aria-label="Title" defaultValue={selectedDay.title || ""} placeholder="Title" className="rounded border border-primary/10 bg-background px-2 py-1 text-sm" />
+              <input name="notes" aria-label="Notes" defaultValue={selectedDay.notes || ""} placeholder="Notes" className="rounded border border-primary/10 bg-background px-2 py-1 text-sm" />
+              <select name="status" aria-label="Status" defaultValue={selectedDay.status} className="rounded border border-primary/10 bg-background px-2 py-1 text-sm">
                 <option value="open">open</option>
                 <option value="closed">closed</option>
               </select>
-              <button type="submit" disabled={pending} className="sm:col-span-4 rounded-lg bg-primary text-white px-4 py-2 text-sm font-medium disabled:opacity-50">
+              <button type="submit" disabled={pending} className="sm:col-span-2 rounded-lg bg-primary text-white px-4 py-2 text-sm font-medium disabled:opacity-50">
                 Save
               </button>
             </form>

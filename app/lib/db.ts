@@ -3083,14 +3083,22 @@ export async function createVolunteerDay(data: {
   date: string;
   title?: string | null;
   notes?: string | null;
+  arrival_time?: string | null;
+  location?: string | null;
 }): Promise<VolunteerDay> {
   const db = await getDB();
   const result = await db
     .prepare(
-      `INSERT INTO volunteer_days (date, title, notes, updated_at)
-       VALUES (?, ?, ?, datetime('now')) RETURNING *`
+      `INSERT INTO volunteer_days (date, title, notes, arrival_time, location, updated_at)
+       VALUES (?, ?, ?, ?, ?, datetime('now')) RETURNING *`
     )
-    .bind(data.date, data.title ?? null, data.notes ?? null)
+    .bind(
+      data.date,
+      data.title ?? null,
+      data.notes ?? null,
+      data.arrival_time ?? null,
+      data.location ?? null
+    )
     .first<VolunteerDay>();
   if (!result) throw new Error("Failed to create volunteer day");
   return result;
@@ -3098,7 +3106,14 @@ export async function createVolunteerDay(data: {
 
 export async function updateVolunteerDay(
   id: number,
-  data: { title?: string | null; notes?: string | null; status?: "open" | "closed"; date?: string }
+  data: {
+    title?: string | null;
+    notes?: string | null;
+    status?: "open" | "closed";
+    date?: string;
+    arrival_time?: string | null;
+    location?: string | null;
+  }
 ): Promise<VolunteerDay> {
   const db = await getDB();
   const sets: string[] = [];
@@ -3107,6 +3122,8 @@ export async function updateVolunteerDay(
   if (data.notes !== undefined) { sets.push("notes = ?"); values.push(data.notes); }
   if (data.status !== undefined) { sets.push("status = ?"); values.push(data.status); }
   if (data.date !== undefined) { sets.push("date = ?"); values.push(data.date); }
+  if (data.arrival_time !== undefined) { sets.push("arrival_time = ?"); values.push(data.arrival_time); }
+  if (data.location !== undefined) { sets.push("location = ?"); values.push(data.location); }
   if (sets.length === 0) {
     const existing = await getVolunteerDay(id);
     if (!existing) throw new Error("Volunteer day not found");
@@ -3228,7 +3245,8 @@ export async function getVolunteerSignupsByEmail(email: string): Promise<Volunte
   const db = await getDB();
   const res = await db
     .prepare(
-      `SELECT vs.*, vd.date as day_date, vd.title as day_title, vd.notes as day_notes, vd.status as day_status
+      `SELECT vs.*, vd.date as day_date, vd.title as day_title, vd.notes as day_notes,
+              vd.arrival_time as day_arrival_time, vd.location as day_location, vd.status as day_status
        FROM volunteer_signups vs
        JOIN volunteer_days vd ON vd.id = vs.day_id
        JOIN participants p ON p.id = vs.participant_id
@@ -3244,7 +3262,8 @@ export async function getVolunteerSignupsByParticipant(participantId: number): P
   const db = await getDB();
   const res = await db
     .prepare(
-      `SELECT vs.*, vd.date as day_date, vd.title as day_title, vd.notes as day_notes, vd.status as day_status
+      `SELECT vs.*, vd.date as day_date, vd.title as day_title, vd.notes as day_notes,
+              vd.arrival_time as day_arrival_time, vd.location as day_location, vd.status as day_status
        FROM volunteer_signups vs
        JOIN volunteer_days vd ON vd.id = vs.day_id
        WHERE vs.participant_id = ?

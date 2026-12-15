@@ -932,6 +932,8 @@ export interface VolunteerDay {
   date: string;
   title: string | null;
   notes: string | null;
+  arrival_time: string | null;
+  location: string | null;
   status: "open" | "closed";
   created_at: string;
   updated_at: string;
@@ -962,11 +964,15 @@ export interface VolunteerSignupWithDay extends VolunteerSignup {
   day_date: string;
   day_title: string | null;
   day_notes: string | null;
+  day_arrival_time: string | null;
+  day_location: string | null;
   day_status: string;
 }
 
 export const VolunteerDaySchema = z.object({
   date: z.string().min(1, { message: "Date is required." }),
+  arrivalTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, { message: "Arrival time must be a valid time (HH:MM)." }),
+  location: z.string().min(1, { message: "Location is required." }).trim(),
   title: z.string().optional(),
   notes: z.string().optional(),
 });

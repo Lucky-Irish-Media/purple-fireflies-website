@@ -3,9 +3,21 @@
 import { useActionState, useState } from "react";
 import { submitVolunteerSignup } from "@/app/actions/volunteer-meals";
 import type { VolunteerSignupFormState } from "@/app/lib/definitions";
+import { formatArrivalDetails, formatArrivalTime } from "@/app/lib/volunteer-day";
 import { LookupModal } from "@/components/LookupModal";
 
-type DaySlot = { day: { id: number; date: string; title: string | null; notes: string | null; status: string }; slots: Record<string, number> };
+type DaySlot = {
+  day: {
+    id: number;
+    date: string;
+    title: string | null;
+    notes: string | null;
+    arrival_time: string | null;
+    location: string | null;
+    status: string;
+  };
+  slots: Record<string, number>;
+};
 
 const ROLES = ["cooking", "cleaning", "packing"] as const;
 
@@ -90,6 +102,14 @@ export default function VolunteerMealSignupForm({ days }: { days: DaySlot[] }) {
             <p id="dayId-error" className="text-sm text-red-500" role="alert">
               {state.errors.dayId[0]}
             </p>
+          )}
+          {dayObj && formatArrivalDetails(dayObj.day) && (
+            <div className="rounded-lg border border-primary/10 bg-background/50 p-3 text-sm text-text-secondary">
+              {dayObj.day.arrival_time && (
+                <p>Arrival time: {formatArrivalTime(dayObj.day.arrival_time)}</p>
+              )}
+              {dayObj.day.location && <p>Location: {dayObj.day.location}</p>}
+            </div>
           )}
         </div>
 

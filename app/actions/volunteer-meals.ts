@@ -143,6 +143,8 @@ export async function submitVolunteerSignup(
         isGroup: data.isGroup,
         groupName: data.isGroup ? (data.groupName ?? null) : null,
         headcount: data.headcount,
+        arrivalTime: day.arrival_time,
+        location: day.location,
         tempPassword,
       });
     } catch (e) {
@@ -158,6 +160,8 @@ export async function submitVolunteerSignup(
         isGroup: data.isGroup,
         groupName: data.isGroup ? (data.groupName ?? null) : null,
         headcount: data.headcount,
+        arrivalTime: day.arrival_time,
+        location: day.location,
       });
     } catch (e) {
       console.error("volunteer meal coordinator email error:", e);
@@ -181,9 +185,16 @@ export async function createVolunteerDayAction(formData: FormData): Promise<{ su
   await verifySession();
   try {
     const date = String(formData.get("date") || "").trim();
+    const arrivalTime = String(formData.get("arrival_time") || "").trim();
+    const location = String(formData.get("location") || "").trim();
     const title = (formData.get("title") as string) || null;
     const notes = (formData.get("notes") as string) || null;
     if (!date) return { success: false, message: "Date is required." };
+    if (!arrivalTime) return { success: false, message: "Arrival time is required." };
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(arrivalTime)) {
+      return { success: false, message: "Arrival time must be a valid time (HH:MM)." };
+    }
+    if (!location) return { success: false, message: "Location is required." };
     // validate Sunday or Wednesday
     const d = new Date(date + "T00:00:00");
     if (Number.isNaN(d.getTime())) {
@@ -197,7 +208,13 @@ export async function createVolunteerDayAction(formData: FormData): Promise<{ su
       const formatted = d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
       return { success: false, message: `A volunteer day already exists for ${formatted}.` };
     }
-    await createVolunteerDay({ date, title: title || null, notes: notes || null });
+    await createVolunteerDay({
+      date,
+      title: title || null,
+      notes: notes || null,
+      arrival_time: arrivalTime,
+      location,
+    });
     revalidatePath("/admin/programs/winter-food-drive");
     revalidatePath("/programs/winter-food-drive/volunteer");
     return { success: true, message: "Volunteer day created." };
@@ -216,6 +233,17 @@ export async function updateVolunteerDayAction(formData: FormData): Promise<{ su
     const id = Number(formData.get("id"));
     if (!id) return { success: false, message: "Missing day id." };
     const date = formData.has("date") ? String(formData.get("date")).trim() : undefined;
+    const arrivalTime = formData.has("arrival_time") ? String(formData.get("arrival_time")).trim() : undefined;
+    const location = formData.has("location") ? String(formData.get("location")).trim() : undefined;
+    if (arrivalTime !== undefined) {
+      if (!arrivalTime) return { success: false, message: "Arrival time is required." };
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(arrivalTime)) {
+        return { success: false, message: "Arrival time must be a valid time (HH:MM)." };
+      }
+    }
+    if (location !== undefined && !location) {
+      return { success: false, message: "Location is required." };
+    }
     if (date) {
       const existing = await getVolunteerDayByDate(date);
       if (existing && existing.id !== id) {
@@ -226,6 +254,8 @@ export async function updateVolunteerDayAction(formData: FormData): Promise<{ su
       title: formData.has("title") ? (formData.get("title") as string) : undefined,
       notes: formData.has("notes") ? (formData.get("notes") as string) : undefined,
       date,
+      arrival_time: arrivalTime,
+      location,
       status: (formData.get("status") as "open" | "closed") || undefined,
     });
     revalidatePath("/admin/programs/winter-food-drive");

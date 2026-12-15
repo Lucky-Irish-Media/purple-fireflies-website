@@ -7,6 +7,7 @@ import type {
   VolunteerSignupWithDeliveries,
   VolunteerSignupWithDay,
 } from "@/app/lib/definitions";
+import { formatArrivalDetails } from "@/app/lib/volunteer-day";
 import { SignupsSection } from "@/app/volunteer/SignupsSection";
 import { DeliveriesSection } from "@/app/volunteer/DeliveriesSection";
 import { ProfileForm } from "@/app/volunteer/ProfileForm";
@@ -95,6 +96,17 @@ export function VolunteerTabs({
                   <p className="text-sm text-text-secondary">
                     Role: {s.role} · {s.is_group ? `Group: ${s.group_name} (${s.headcount})` : "Individual"} · Status: {s.status}
                   </p>
+                  {formatArrivalDetails({
+                    arrival_time: s.day_arrival_time,
+                    location: s.day_location,
+                  }) && (
+                    <p className="text-sm text-text-secondary">
+                      {formatArrivalDetails({
+                        arrival_time: s.day_arrival_time,
+                        location: s.day_location,
+                      })}
+                    </p>
+                  )}
                 </div>
                 {s.status === "active" && (
                   <button

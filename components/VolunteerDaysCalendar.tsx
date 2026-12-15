@@ -1,6 +1,7 @@
 "use client";
 
 import type { VolunteerDay } from "@/app/lib/definitions";
+import { formatArrivalTime } from "@/app/lib/volunteer-day";
 
 const CAPACITY = 5;
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -101,6 +102,9 @@ export default function VolunteerDaysCalendar({
                       <div className="text-[10px] text-red-600">Closed</div>
                     ) : (
                       <div className="space-y-0.5 text-[10px] text-text-secondary">
+                        {formatArrivalTime(day.arrival_time) && (
+                          <div className="truncate">{formatArrivalTime(day.arrival_time)}</div>
+                        )}
                         <div>Cook {rem.cooking}</div>
                         <div>Clean {rem.cleaning}</div>
                         <div>Pack {rem.packing}</div>

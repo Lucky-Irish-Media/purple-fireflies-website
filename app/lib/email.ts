@@ -8,6 +8,7 @@ import {
 import { readEnvVar } from "@/app/lib/env";
 import { absolutizeHtmlUrls, getSiteUrl, normalizeQuillLists } from "@/app/lib/html";
 import { interestLabel, type InterestValue } from "@/app/lib/volunteer-interests";
+import { formatArrivalDetails } from "@/app/lib/volunteer-day";
 
 function mealQuantityParts(signup: MealSignup): string[] {
   if (signup.meal_kind === "frozen") {
@@ -725,11 +726,16 @@ export async function sendVolunteerMealConfirmation(params: {
   isGroup: boolean;
   groupName?: string | null;
   headcount: number;
+  arrivalTime?: string | null;
+  location?: string | null;
   tempPassword?: string | null;
 }): Promise<void> {
   const formatted = new Date(params.date + "T00:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
   const roleLabel = params.role.charAt(0).toUpperCase() + params.role.slice(1);
-  const dropoffDetails = (await readEnvVar("WINTER_MEALS_DROPOFF_DETAILS"))?.trim() || "Please see the volunteer page for arrival details.";
+  const arrivalDetails = formatArrivalDetails({
+    arrival_time: params.arrivalTime,
+    location: params.location,
+  }) || "Please see the volunteer page for arrival details.";
   const subject = `Winter Food Drive Kitchen Volunteer — ${formatted}`;
   const text = `Hi ${params.name},
 
@@ -740,7 +746,7 @@ Date: ${formatted}
 Role: ${roleLabel}
 ${params.isGroup ? `Group: ${params.groupName || ""}\nEstimated headcount: ${params.headcount}\n` : `Headcount: ${params.headcount}\n`}
 
-Drop-off / arrival details: ${dropoffDetails}
+Arrival details: ${arrivalDetails}
 
 ${params.tempPassword ? `A volunteer account has been created for you. Your temporary password is: ${params.tempPassword}\nLog in at /volunteer to view or cancel your signup.\n\n` : `You can view or cancel your signup at /volunteer.\n\n`}Take care,
 Purple Fireflies`;
@@ -756,12 +762,18 @@ export async function sendVolunteerMealCoordinatorNotification(params: {
   isGroup: boolean;
   groupName?: string | null;
   headcount: number;
+  arrivalTime?: string | null;
+  location?: string | null;
 }): Promise<void> {
   const coordinatorEmail = (await readEnvVar("WINTER_MEALS_COORDINATOR_EMAIL"))?.trim()
     || (await readEnvVar("ADMIN_EMAIL"))?.trim()
     || "info@purplefireflies.org";
   const formatted = new Date(params.date + "T00:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
   const roleLabel = params.role.charAt(0).toUpperCase() + params.role.slice(1);
+  const arrivalDetails = formatArrivalDetails({
+    arrival_time: params.arrivalTime,
+    location: params.location,
+  }) || "Please see the volunteer page for arrival details.";
   const subject = `New kitchen volunteer signup — ${params.volunteerName}`;
   const text = `New kitchen volunteer signup received.
 
@@ -770,6 +782,7 @@ Email: ${params.volunteerEmail}
 Phone: ${params.volunteerPhone}
 Date: ${formatted}
 Role: ${roleLabel}
+Arrival details: ${arrivalDetails}
 ${params.isGroup ? `Group: ${params.groupName || ""}\nHeadcount: ${params.headcount}\n` : `Individual (headcount ${params.headcount})\n`}`;
   await sendEmail({ to: coordinatorEmail, subject, text });
 }
