@@ -54,6 +54,64 @@ export default function VolunteerDaysTable({
         </form>
       </section>
 
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-xl font-bold text-foreground">Volunteer days</h2>
+          <p className="text-sm text-text-secondary">Select a day to manage it.</p>
+        </div>
+        {days.length === 0 ? (
+          <p className="text-sm text-text-secondary">No volunteer days have been added yet.</p>
+        ) : (
+          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {days.map((day) => {
+              const slots = slotUsage[day.id] || { cooking: 0, cleaning: 0, packing: 0 };
+              const isSelected = day.date === selectedDate;
+              return (
+                <li key={day.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedDate(day.date);
+                      setEditing(false);
+                    }}
+                    className={`w-full rounded-lg border p-3 text-left transition-colors ${
+                      isSelected
+                        ? "border-primary bg-primary/5"
+                        : "border-primary/10 hover:bg-primary/5"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-medium text-foreground">
+                        {new Date(day.date + "T00:00:00").toLocaleDateString("en-US", {
+                          weekday: "long",
+                          month: "long",
+                          day: "numeric",
+                          year: "numeric",
+                        })}
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                          day.status === "open"
+                            ? "bg-green-100 text-green-700"
+                            : "bg-red-100 text-red-700"
+                        }`}
+                      >
+                        {day.status}
+                      </span>
+                    </div>
+                    {day.title && <p className="mt-1 text-xs text-foreground">{day.title}</p>}
+                    {day.notes && <p className="mt-1 text-xs text-text-secondary">{day.notes}</p>}
+                    <p className="mt-1 text-xs text-text-secondary">
+                      Cook {Math.max(0, 5 - (slots.cooking || 0))} / Clean {Math.max(0, 5 - (slots.cleaning || 0))} / Pack {Math.max(0, 5 - (slots.packing || 0))} remaining
+                    </p>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
       <VolunteerDaysCalendarModal
         days={days}
         slotUsage={slotUsage}

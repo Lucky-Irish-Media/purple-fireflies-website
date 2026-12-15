@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { VolunteerSignupSchema, type VolunteerSignupFormState } from "@/app/lib/definitions";
 import {
   getVolunteerDay,
+  getVolunteerDayByDate,
   getSlotUsageForDayRole,
   createVolunteerSignup,
   getVolunteerSignupsByEmail,
@@ -177,16 +178,24 @@ export async function submitVolunteerSignup(
 // ---- Admin actions ----
 
 export async function createVolunteerDayAction(formData: FormData): Promise<{ success: boolean; message: string }> {
+  await verifySession();
   try {
-    await verifySession();
     const date = String(formData.get("date") || "").trim();
     const title = (formData.get("title") as string) || null;
     const notes = (formData.get("notes") as string) || null;
     if (!date) return { success: false, message: "Date is required." };
     // validate Sunday or Wednesday
     const d = new Date(date + "T00:00:00");
+    if (Number.isNaN(d.getTime())) {
+      return { success: false, message: "Please enter a valid date." };
+    }
     if (d.getDay() !== 0 && d.getDay() !== 3) {
       return { success: false, message: "Volunteer days must be a Sunday or Wednesday." };
+    }
+    const existing = await getVolunteerDayByDate(date);
+    if (existing) {
+      const formatted = d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+      return { success: false, message: `A volunteer day already exists for ${formatted}.` };
     }
     await createVolunteerDay({ date, title: title || null, notes: notes || null });
     revalidatePath("/admin/programs/winter-food-drive");
@@ -194,19 +203,29 @@ export async function createVolunteerDayAction(formData: FormData): Promise<{ su
     return { success: true, message: "Volunteer day created." };
   } catch (e) {
     console.error("createVolunteerDayAction error:", e);
+    if (e instanceof Error && e.message.includes("UNIQUE constraint failed")) {
+      return { success: false, message: "A volunteer day already exists for that date." };
+    }
     return { success: false, message: "Failed to create volunteer day." };
   }
 }
 
 export async function updateVolunteerDayAction(formData: FormData): Promise<{ success: boolean; message: string }> {
+  await verifySession();
   try {
-    await verifySession();
     const id = Number(formData.get("id"));
     if (!id) return { success: false, message: "Missing day id." };
+    const date = formData.has("date") ? String(formData.get("date")).trim() : undefined;
+    if (date) {
+      const existing = await getVolunteerDayByDate(date);
+      if (existing && existing.id !== id) {
+        return { success: false, message: "A volunteer day already exists for that date." };
+      }
+    }
     await updateVolunteerDay(id, {
       title: formData.has("title") ? (formData.get("title") as string) : undefined,
       notes: formData.has("notes") ? (formData.get("notes") as string) : undefined,
-      date: formData.has("date") ? String(formData.get("date")) : undefined,
+      date,
       status: (formData.get("status") as "open" | "closed") || undefined,
     });
     revalidatePath("/admin/programs/winter-food-drive");
@@ -214,6 +233,9 @@ export async function updateVolunteerDayAction(formData: FormData): Promise<{ su
     return { success: true, message: "Volunteer day updated." };
   } catch (e) {
     console.error("updateVolunteerDayAction error:", e);
+    if (e instanceof Error && e.message.includes("UNIQUE constraint failed")) {
+      return { success: false, message: "A volunteer day already exists for that date." };
+    }
     return { success: false, message: "Failed to update volunteer day." };
   }
 }
