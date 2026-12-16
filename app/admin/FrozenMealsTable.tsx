@@ -21,6 +21,7 @@ import {
   deleteFrozenWeekAction,
   createFrozenRequestAction,
   updateFrozenRequestAction,
+  duplicateFrozenRequestAction,
   deleteFrozenRequestAction,
   assignFrozenMealRequestAction,
   cancelFrozenMealRequestAction,
@@ -390,6 +391,67 @@ function EditRequestFormModal({
   );
 }
 
+function DuplicateRequestFormModal({
+  request,
+  weeks,
+  onClose,
+  onSaved,
+}: {
+  request: FrozenMealRequestWithDetails;
+  weeks: FrozenServiceWeekWithCount[];
+  onClose: () => void;
+  onSaved: (message: string) => void;
+}) {
+  const [state, action, pending] = useActionState<FrozenMealActionState, FormData>(
+    async (prev, formData) => {
+      const result = await duplicateFrozenRequestAction(prev, formData);
+      if (result?.success) onSaved(result.message || "Duplicated.");
+      return result;
+    },
+    undefined,
+  );
+
+  return (
+    <form action={action} className="space-y-4">
+      <input type="hidden" name="id" value={request.id} />
+      <p className="text-sm text-text-secondary">
+        Duplicate the frozen request for <strong className="text-foreground">{request.participant_name}</strong> ({request.plate_quantity} plate{request.plate_quantity === 1 ? "" : "s"}) to a new week.
+      </p>
+      <div>
+        <label htmlFor="fr-dup-weekId" className="block text-sm font-medium text-foreground mb-1">New Frozen Week</label>
+        <select id="fr-dup-weekId" name="weekId" required defaultValue="" className={inputClass}>
+          <option value="" disabled>Select a week</option>
+          {weeks.map((week) => (
+            <option key={week.id} value={week.id}>
+              {week.label}
+            </option>
+          ))}
+        </select>
+        {state?.errors?.weekId && <p className="mt-1 text-sm text-red-500">{state.errors.weekId[0]}</p>}
+      </div>
+      {state?.message && !state?.success && (
+        <p className="text-sm text-red-500" role="alert">{state.message}</p>
+      )}
+      <div className="flex justify-end gap-2 pt-2">
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded-lg border border-primary/10 px-4 py-2 text-sm text-foreground hover:bg-primary/5"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={pending || weeks.length === 0}
+          className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition-all hover:bg-primary-dark disabled:opacity-50"
+        >
+          {pending ? "Duplicating..." : "Duplicate Request"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
 function AssignDateModal({
   request,
   onClose,
@@ -459,6 +521,7 @@ export default function FrozenMealsTable({
   const [editingWeek, setEditingWeek] = useState<FrozenServiceWeekWithCount | null>(null);
   const [requestModalOpen, setRequestModalOpen] = useState(false);
   const [editingRequest, setEditingRequest] = useState<FrozenMealRequestWithDetails | null>(null);
+  const [duplicatingRequest, setDuplicatingRequest] = useState<FrozenMealRequestWithDetails | null>(null);
   const [assigningRequest, setAssigningRequest] = useState<FrozenMealRequestWithDetails | null>(null);
 
   function handleToggleWeek(week: FrozenServiceWeekWithCount) {
@@ -662,6 +725,14 @@ export default function FrozenMealsTable({
       enableColumnFilter: false,
       cell: (info) => {
         const request = info.row.original;
+        const duplicateButton = (
+          <button
+            onClick={() => setDuplicatingRequest(request)}
+            className="rounded-lg border border-primary/10 px-3 py-1.5 text-xs font-medium text-foreground hover:bg-primary/5 transition-colors"
+          >
+            Duplicate
+          </button>
+        );
         if (request.status === "pending") {
           return (
             <div className="flex gap-2">
@@ -671,6 +742,7 @@ export default function FrozenMealsTable({
               >
                 Edit
               </button>
+              {duplicateButton}
               <button
                 onClick={() => setAssigningRequest(request)}
                 className="rounded-lg border border-primary/10 px-3 py-1.5 text-xs font-medium text-foreground hover:bg-primary/5 transition-colors"
@@ -689,16 +761,19 @@ export default function FrozenMealsTable({
         }
         if (request.status === "scheduled") {
           return (
-            <button
-              onClick={() => handleCancelRequest(request)}
-              disabled={isPending}
-              className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
-            >
-              Cancel
-            </button>
+            <div className="flex gap-2">
+              {duplicateButton}
+              <button
+                onClick={() => handleCancelRequest(request)}
+                disabled={isPending}
+                className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
+              >
+                Cancel
+              </button>
+            </div>
           );
         }
-        return null;
+        return duplicateButton;
       },
     }),
   ] as ColumnDef<FrozenMealRequestWithDetails, unknown>[], [isPending]);
@@ -828,6 +903,22 @@ export default function FrozenMealsTable({
             onClose={() => setEditingRequest(null)}
             onSaved={(message) => {
               setEditingRequest(null);
+              setActionMessage({ text: message, ok: true });
+              router.refresh();
+            }}
+          />
+        </Modal>
+      )}
+
+      {duplicatingRequest && (
+        <Modal open={true} onClose={() => setDuplicatingRequest(null)} title="Duplicate Frozen Meal Request">
+          <DuplicateRequestFormModal
+            key={duplicatingRequest.id}
+            request={duplicatingRequest}
+            weeks={initialWeeks}
+            onClose={() => setDuplicatingRequest(null)}
+            onSaved={(message) => {
+              setDuplicatingRequest(null);
               setActionMessage({ text: message, ok: true });
               router.refresh();
             }}

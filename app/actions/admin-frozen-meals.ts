@@ -176,6 +176,11 @@ const UpdateFrozenRequestSchema = z.object({
   comments: z.string().optional(),
 });
 
+const DuplicateFrozenRequestSchema = z.object({
+  id: z.coerce.number().int().positive(),
+  weekId: z.coerce.number().int().positive("Please select a frozen meal week."),
+});
+
 const AssignFrozenRequestSchema = z.object({
   id: z.coerce.number().int().positive(),
   deliveryDate: z.string().min(1, "Delivery date is required."),
@@ -315,6 +320,56 @@ export async function updateFrozenRequestAction(
   } catch (e) {
     console.error("updateFrozenRequest action error:", e);
     return { message: "Failed to update frozen meal request. Please try again." };
+  }
+}
+
+export async function duplicateFrozenRequestAction(
+  _prevState: FrozenMealActionState,
+  formData: FormData,
+): Promise<FrozenMealActionState> {
+  try {
+    await verifySession();
+
+    const validated = DuplicateFrozenRequestSchema.safeParse({
+      id: formData.get("id"),
+      weekId: formData.get("weekId"),
+    });
+
+    if (!validated.success) {
+      return { errors: validated.error.flatten().fieldErrors };
+    }
+
+    const data = validated.data;
+    const existing = await getFrozenMealRequestById(data.id);
+    if (!existing) {
+      return { message: "Original frozen meal request not found." };
+    }
+
+    const week = await getFrozenServiceWeekById(data.weekId);
+    if (!week) {
+      return { errors: { weekId: ["Please select an existing frozen meal week."] } };
+    }
+
+    const duplicate = await getActiveFrozenRequestForParticipantWeek(
+      existing.participant_id,
+      data.weekId,
+    );
+    if (duplicate) {
+      return { message: "This participant already has an active frozen request for the selected week." };
+    }
+
+    await createFrozenMealRequest({
+      participantId: existing.participant_id,
+      weekId: data.weekId,
+      plateQuantity: existing.plate_quantity,
+      comments: existing.comments || undefined,
+    });
+
+    revalidatePath("/admin/programs/meal-delivery");
+    return { success: true, message: "Frozen meal request duplicated successfully." };
+  } catch (e) {
+    console.error("duplicateFrozenRequest action error:", e);
+    return { message: "Failed to duplicate frozen meal request. Please try again." };
   }
 }
 
