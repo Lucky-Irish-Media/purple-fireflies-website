@@ -22,6 +22,9 @@ export default function ChristmasDinnerRsvpPage() {
       <div className="space-y-4">
         <h1 className="text-3xl font-bold text-foreground">Christmas Dinner</h1>
         <p className="text-lg text-text-secondary leading-relaxed">
+          Join us to build community through food!
+        </p>
+        <p className="text-lg text-text-secondary leading-relaxed">
           Join us for a Christmas meal on Christmas Day!
         </p>
         <p className="text-lg text-text-secondary leading-relaxed">
