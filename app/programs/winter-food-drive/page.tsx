@@ -83,6 +83,12 @@ export default async function WinterFoodDrivePage() {
               Do you want to help people in your community by donating items? Bring it with you and put it under the tree! Stay and have a meal with some amazing people.
             </p>
             <p className="text-lg text-text-secondary leading-relaxed">
+              Want to volunteer to help setup and prepare the meal? Sign up{" "}
+              <a href="https://purplefireflies.org/programs/winter-food-drive/volunteer" className="font-medium text-primary hover:underline">
+                here
+              </a>
+            </p>
+            <p className="text-lg text-text-secondary leading-relaxed">
               If you can&apos;t make the dinner but want to donate items for the event, Purple Fireflies can arrange a pickup time on the 23rd or 24th.
             </p>
             <h3 className="text-xl font-bold text-foreground">Details</h3>
