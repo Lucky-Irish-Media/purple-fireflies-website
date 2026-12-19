@@ -38,9 +38,6 @@ export default async function WinterFoodDrivePage() {
           </p>
           {/* CTA cards */}
           <h2 className="text-2xl font-bold text-foreground mb-6">Food Drive</h2>
-          <p className="text-lg text-text-secondary leading-relaxed">
-            All donations will be given to Love Light to be available at their Chauncey location, the Light House.
-          </p>
           <div className="grid gap-6 sm:grid-cols-2">
             <div
               className="rounded-xl p-6 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-md"

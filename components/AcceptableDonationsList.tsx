@@ -50,6 +50,9 @@ export default function AcceptableDonationsList({
           </div>
         ))}
       </div>
+      <p className="text-sm text-text-secondary leading-relaxed">
+        All donations will be given to Love Light to be available at their Chauncey location, the Light House.
+      </p>
     </section>
   );
 }
