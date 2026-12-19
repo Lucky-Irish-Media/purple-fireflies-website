@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import Link from "next/link";
 import AcceptableDonationsList from "@/components/AcceptableDonationsList";
 import ChristmasDinnerRsvpForm from "@/components/ChristmasDinnerRsvpForm";
+import ChristmasDinnerDonationForm from "@/components/ChristmasDinnerDonationForm";
 
 export const metadata = {
   title: "Christmas Dinner RSVP | Purple Fireflies",
@@ -11,7 +12,7 @@ export const metadata = {
 
 export default function ChristmasDinnerRsvpPage() {
   return (
-    <div className="max-w-3xl mx-auto p-6 space-y-8">
+    <div className="max-w-5xl mx-auto p-6 space-y-8">
       <p>
         <Link href="/programs/winter-food-drive" className="text-sm font-medium text-primary hover:underline">
           ← Back to Winter Food Drive and Christmas Dinner
@@ -32,7 +33,14 @@ export default function ChristmasDinnerRsvpPage() {
 
       <AcceptableDonationsList />
 
-      <ChristmasDinnerRsvpForm />
+      <div className="grid gap-6 md:grid-cols-2">
+        <section className="rounded-xl border border-primary/10 bg-white p-6 shadow-sm">
+          <ChristmasDinnerRsvpForm />
+        </section>
+        <section className="rounded-xl border border-primary/10 bg-white p-6 shadow-sm">
+          <ChristmasDinnerDonationForm />
+        </section>
+      </div>
     </div>
   );
 }

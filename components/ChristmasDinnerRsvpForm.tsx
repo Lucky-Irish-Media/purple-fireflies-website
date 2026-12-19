@@ -21,10 +21,10 @@ export default function ChristmasDinnerRsvpForm() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto">
-      <h2 className="mb-6 text-3xl font-bold text-foreground">RSVP for Christmas Dinner</h2>
+    <div>
+      <h2 className="mb-4 text-2xl font-bold text-foreground">RSVP for Christmas Dinner</h2>
 
-      <p className="mb-8">
+      <p className="mb-6">
         <button type="button" onClick={() => setShowLookup(true)} className="text-sm font-medium text-primary hover:underline">
           Look up my existing signups →
         </button>
@@ -36,22 +36,22 @@ export default function ChristmasDinnerRsvpForm() {
         )}
 
         <div className="space-y-2">
-          <label htmlFor="email" className="block text-sm font-medium text-foreground">
+          <label htmlFor="rsvp-email" className="block text-sm font-medium text-foreground">
             Email Address <span className="text-red-500">*</span>
           </label>
           <input
             type="email"
-            id="email"
+            id="rsvp-email"
             name="email"
             required
             className={`w-full rounded-lg border bg-background px-4 py-3 text-foreground placeholder:text-text-secondary ${
               state?.errors?.email ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-input focus:border-primary focus:ring-primary"
             }`}
             aria-invalid={state?.errors?.email ? "true" : "false"}
-            aria-describedby="email-error"
+            aria-describedby="rsvp-email-error"
           />
           {state?.errors?.email && (
-            <p id="email-error" className="text-sm text-red-500" role="alert">{state.errors.email[0]}</p>
+            <p id="rsvp-email-error" className="text-sm text-red-500" role="alert">{state.errors.email[0]}</p>
           )}
         </div>
 
@@ -98,21 +98,6 @@ export default function ChristmasDinnerRsvpForm() {
           />
           {state?.errors?.children && (
             <p id="children-error" className="text-sm text-red-500" role="alert">{state.errors.children[0]}</p>
-          )}
-        </div>
-
-        <div className="space-y-2">
-          <label htmlFor="bringingDonations" className="flex items-center gap-3 text-sm font-medium text-foreground">
-            <input
-              type="checkbox"
-              id="bringingDonations"
-              name="bringingDonations"
-              className="h-4 w-4 rounded border-input text-primary focus:ring-primary"
-            />
-            Bringing Donations
-          </label>
-          {state?.errors?.bringingDonations && (
-            <p id="bringingDonations-error" className="text-sm text-red-500" role="alert">{state.errors.bringingDonations[0]}</p>
           )}
         </div>
 

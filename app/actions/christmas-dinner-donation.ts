@@ -1,0 +1,41 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { ChristmasDinnerDonationSchema, type ChristmasDinnerDonationFormState } from "@/app/lib/definitions";
+import { createChristmasDinnerDonation } from "@/app/lib/db";
+import { checkRateLimit } from "@/app/lib/rate-limit";
+
+export async function submitChristmasDinnerDonation(
+  _state: ChristmasDinnerDonationFormState,
+  formData: FormData,
+): Promise<ChristmasDinnerDonationFormState> {
+  try {
+    const { allowed } = await checkRateLimit("signup:christmas-dinner-donation");
+    if (!allowed) {
+      return { message: "Too many submission attempts. Please try again in 15 minutes." };
+    }
+
+    const validated = ChristmasDinnerDonationSchema.safeParse({
+      email: formData.get("email"),
+      timing: formData.get("timing"),
+    });
+
+    if (!validated.success) {
+      return { errors: validated.error.flatten().fieldErrors as Record<string, string[]> };
+    }
+
+    const data = validated.data;
+    await createChristmasDinnerDonation({
+      email: data.email.toLowerCase(),
+      timing: data.timing,
+    });
+
+    revalidatePath("/programs/winter-food-drive/christmas-dinner");
+    revalidatePath("/admin/programs/winter-food-drive");
+
+    return { message: "success", success: true };
+  } catch (e) {
+    console.error("submitChristmasDinnerDonation error:", e);
+    return { message: "An unexpected error occurred. Please try again." };
+  }
+}

@@ -87,7 +87,7 @@ export default async function WinterFoodDrivePage() {
                 href="/programs/winter-food-drive/christmas-dinner"
                 className="inline-flex items-center gap-1 rounded-lg bg-primary px-6 py-3 text-lg font-medium text-primary-foreground hover:bg-primary/90"
               >
-                RSVP for Christmas Dinner →
+                RSVP or donate for Christmas Dinner →
               </Link>
             </p>
           </section>

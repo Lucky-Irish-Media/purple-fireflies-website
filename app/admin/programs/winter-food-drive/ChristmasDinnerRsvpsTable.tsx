@@ -14,7 +14,6 @@ export default function ChristmasDinnerRsvpsTable({
 }) {
   const totalAdults = initialData.reduce((sum, rsvp) => sum + rsvp.adults, 0);
   const totalChildren = initialData.reduce((sum, rsvp) => sum + rsvp.children, 0);
-  const donationCount = initialData.filter((rsvp) => rsvp.bringing_donations).length;
 
   const columns = [
     columnHelper.accessor("email", {
@@ -32,15 +31,6 @@ export default function ChristmasDinnerRsvpsTable({
       enableColumnFilter: false,
       cell: (info) => <span className="text-foreground">{info.getValue()}</span>,
     }),
-    columnHelper.accessor("bringing_donations", {
-      header: "Bringing Donations",
-      enableColumnFilter: false,
-      cell: (info) => (
-        <span className={info.getValue() ? "text-green-700 font-medium" : "text-text-secondary"}>
-          {info.getValue() ? "Yes" : "No"}
-        </span>
-      ),
-    }),
     columnHelper.accessor("created_at", {
       header: "Submitted",
       enableColumnFilter: false,
@@ -54,7 +44,7 @@ export default function ChristmasDinnerRsvpsTable({
     <div className="space-y-4">
       <p className="text-sm text-text-secondary">
         {initialData.length} RSVP{initialData.length === 1 ? "" : "s"} · {totalAdults} adult{totalAdults === 1 ? "" : "s"} ·{" "}
-        {totalChildren} child{totalChildren === 1 ? "" : "ren"} · {donationCount} bringing donations
+        {totalChildren} child{totalChildren === 1 ? "" : "ren"}
       </p>
       <DataTable
         data={initialData}

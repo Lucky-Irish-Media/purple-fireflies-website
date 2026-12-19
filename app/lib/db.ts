@@ -51,6 +51,7 @@ import type {
   FrozenMealRequestStatus,
   BlackoutDeliveryDate,
   ChristmasDinnerRsvp,
+  ChristmasDinnerDonation,
 } from "@/app/lib/definitions";
 import { getDeliveryDay, getMealsCapForDate, formatFrozenWeekLabel, type DeliveryDay } from "@/app/lib/delivery-day";
 import { ALWAYS_AVAILABLE_DRIVERS, getAlwaysAvailableDriverByEmail, type AlwaysAvailableDriverOption } from "@/app/lib/always-available-drivers";
@@ -3123,16 +3124,15 @@ export async function createChristmasDinnerRsvp(data: {
   email: string;
   adults: number;
   children: number;
-  bringing_donations: number;
 }): Promise<ChristmasDinnerRsvp> {
   const db = await getDB();
   const result = await db
     .prepare(
-      `INSERT INTO christmas_dinner_rsvps (email, adults, children, bringing_donations)
-       VALUES (?, ?, ?, ?)
+      `INSERT INTO christmas_dinner_rsvps (email, adults, children)
+       VALUES (?, ?, ?)
        RETURNING *`
     )
-    .bind(data.email, data.adults, data.children, data.bringing_donations ? 1 : 0)
+    .bind(data.email, data.adults, data.children)
     .first<ChristmasDinnerRsvp>();
   if (!result) throw new Error("Failed to create Christmas Dinner RSVP");
   return result;
@@ -3152,6 +3152,40 @@ export async function getChristmasDinnerRsvpsByEmail(email: string): Promise<Chr
     .prepare("SELECT * FROM christmas_dinner_rsvps WHERE LOWER(email) = LOWER(?) ORDER BY created_at DESC, id DESC")
     .bind(email)
     .all<ChristmasDinnerRsvp>();
+  return res.results || [];
+}
+
+export async function createChristmasDinnerDonation(data: {
+  email: string;
+  timing: string;
+}): Promise<ChristmasDinnerDonation> {
+  const db = await getDB();
+  const result = await db
+    .prepare(
+      `INSERT INTO christmas_dinner_donations (email, timing)
+       VALUES (?, ?)
+       RETURNING *`
+    )
+    .bind(data.email, data.timing)
+    .first<ChristmasDinnerDonation>();
+  if (!result) throw new Error("Failed to create Christmas Dinner donation");
+  return result;
+}
+
+export async function getChristmasDinnerDonations(): Promise<ChristmasDinnerDonation[]> {
+  const db = await getDB();
+  const res = await db
+    .prepare("SELECT * FROM christmas_dinner_donations ORDER BY created_at DESC, id DESC")
+    .all<ChristmasDinnerDonation>();
+  return res.results || [];
+}
+
+export async function getChristmasDinnerDonationsByEmail(email: string): Promise<ChristmasDinnerDonation[]> {
+  const db = await getDB();
+  const res = await db
+    .prepare("SELECT * FROM christmas_dinner_donations WHERE LOWER(email) = LOWER(?) ORDER BY created_at DESC, id DESC")
+    .bind(email)
+    .all<ChristmasDinnerDonation>();
   return res.results || [];
 }
 

@@ -6,6 +6,7 @@ import {
   getVolunteerDays,
   getAllVolunteerSignups,
   getChristmasDinnerRsvps,
+  getChristmasDinnerDonations,
 } from "@/app/lib/db";
 import WinterFoodDriveTabs from "./WinterFoodDriveTabs";
 
@@ -15,6 +16,7 @@ export default async function AdminWinterFoodDrivePage() {
   const volunteerDays = await getVolunteerDays();
   const volunteerSignups = await getAllVolunteerSignups();
   const christmasDinnerRsvps = await getChristmasDinnerRsvps();
+  const christmasDinnerDonations = await getChristmasDinnerDonations();
 
   return (
     <div className="space-y-8">
@@ -25,6 +27,7 @@ export default async function AdminWinterFoodDrivePage() {
         volunteerDays={volunteerDays}
         volunteerSignups={volunteerSignups}
         christmasDinnerRsvps={christmasDinnerRsvps}
+        christmasDinnerDonations={christmasDinnerDonations}
       />
     </div>
   );
