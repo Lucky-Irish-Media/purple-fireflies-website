@@ -45,9 +45,7 @@ export default function ChristmasDinnerRsvpPage() {
           <br />
           3 N Plains Rd, The Plains, OH 45780
           <br />
-          4:00pm - Doors Open
-          <br />
-          5:00pm - Food Served
+          5:00pm - 7:00pm
         </p>
       </div>
 
