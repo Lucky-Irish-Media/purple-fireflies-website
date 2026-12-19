@@ -35,6 +35,9 @@ export default function AcceptableDonationsList({
   return (
     <section className="space-y-4">
       <Heading className="text-xl font-bold text-foreground">Acceptable Donations</Heading>
+      <p className="text-sm text-text-secondary leading-relaxed">
+        All donations will be given to Love Light to be available at their Chauncey location, the Light House.
+      </p>
       <p className="text-sm font-bold text-red-600">
         All clothes should be in good condition and gently used.
       </p>
@@ -50,9 +53,6 @@ export default function AcceptableDonationsList({
           </div>
         ))}
       </div>
-      <p className="text-sm text-text-secondary leading-relaxed">
-        All donations will be given to Love Light to be available at their Chauncey location, the Light House.
-      </p>
     </section>
   );
 }
