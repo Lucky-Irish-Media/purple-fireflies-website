@@ -195,13 +195,9 @@ export async function createVolunteerDayAction(formData: FormData): Promise<{ su
       return { success: false, message: "Arrival time must be a valid time (HH:MM)." };
     }
     if (!location) return { success: false, message: "Location is required." };
-    // validate Sunday or Wednesday
     const d = new Date(date + "T00:00:00");
     if (Number.isNaN(d.getTime())) {
       return { success: false, message: "Please enter a valid date." };
-    }
-    if (d.getDay() !== 0 && d.getDay() !== 3) {
-      return { success: false, message: "Volunteer days must be a Sunday or Wednesday." };
     }
     const existing = await getVolunteerDayByDate(date);
     if (existing) {

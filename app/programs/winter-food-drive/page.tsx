@@ -91,7 +91,7 @@ export default async function WinterFoodDrivePage() {
               <br />
               3 N Plains Rd, The Plains, OH 45780
               <br />
-              Time: TBA
+              Doors open at 4:00pm and food will served approximately at 5:00pm
             </p>
             <AcceptableDonationsList headingLevel="h3" />
             <p>
