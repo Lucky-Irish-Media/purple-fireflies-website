@@ -3,8 +3,9 @@
 import { useActionState, useState } from "react";
 import { submitChristmasDinnerDonation } from "@/app/actions/christmas-dinner-donation";
 import {
-  CHRISTMAS_DINNER_DONATION_TIMING_OPTIONS,
+  CHRISTMAS_DINNER_DONATION_METHOD_OPTIONS,
   type ChristmasDinnerDonationFormState,
+  type ChristmasDinnerDonationMethod,
 } from "@/app/lib/definitions";
 import { LookupModal } from "@/components/LookupModal";
 
@@ -14,6 +15,7 @@ export default function ChristmasDinnerDonationForm() {
     undefined as ChristmasDinnerDonationFormState
   );
   const [showLookup, setShowLookup] = useState(false);
+  const [method, setMethod] = useState<ChristmasDinnerDonationMethod | "">("");
 
   if (state?.success) {
     return (
@@ -28,7 +30,7 @@ export default function ChristmasDinnerDonationForm() {
       <h2 className="mb-4 text-2xl font-bold text-foreground">Donate to Christmas Dinner</h2>
 
       <p className="mb-6 text-sm text-text-secondary">
-        Let us know if you are bringing donations to the event or want to drop off before.
+        Not coming to the event? You can request a pickup or meet up to donate.
       </p>
 
       <p className="mb-6">
@@ -64,29 +66,64 @@ export default function ChristmasDinnerDonationForm() {
 
         <fieldset
           className="space-y-3"
-          aria-invalid={state?.errors?.timing ? "true" : "false"}
-          aria-describedby="timing-error"
+          aria-invalid={state?.errors?.method ? "true" : "false"}
+          aria-describedby="method-error"
         >
           <legend className="block text-sm font-medium text-foreground">
-            Are you coming to the event or do you want to drop off before? <span className="text-red-500">*</span>
+            How would you like to donate? <span className="text-red-500">*</span>
           </legend>
-          {CHRISTMAS_DINNER_DONATION_TIMING_OPTIONS.map((option) => (
-            <label key={option.value} htmlFor={`timing-${option.value}`} className="flex items-center gap-3 text-sm text-foreground">
+          {CHRISTMAS_DINNER_DONATION_METHOD_OPTIONS.map((option) => (
+            <label key={option.value} htmlFor={`method-${option.value}`} className="flex items-start gap-3 text-sm text-foreground">
               <input
                 type="radio"
-                id={`timing-${option.value}`}
-                name="timing"
+                id={`method-${option.value}`}
+                name="method"
                 value={option.value}
                 required
-                className="h-4 w-4 border-input text-primary focus:ring-primary"
+                checked={method === option.value}
+                onChange={() => setMethod(option.value)}
+                className="mt-0.5 h-4 w-4 border-input text-primary focus:ring-primary"
               />
-              {option.label}
+              <span>
+                <span className="font-medium">{option.label}</span>
+                {option.value === "pickup" && (
+                  <span className="block text-text-secondary">We will pick up your donations. Please provide your address.</span>
+                )}
+                {option.value === "meetup" && (
+                  <span className="block text-text-secondary">
+                    We will reach out to coordinate a pickup location, date, and time.
+                  </span>
+                )}
+              </span>
             </label>
           ))}
-          {state?.errors?.timing && (
-            <p id="timing-error" className="text-sm text-red-500" role="alert">{state.errors.timing[0]}</p>
+          {state?.errors?.method && (
+            <p id="method-error" className="text-sm text-red-500" role="alert">{state.errors.method[0]}</p>
           )}
         </fieldset>
+
+        {method === "pickup" && (
+          <div className="space-y-2">
+            <label htmlFor="donation-address" className="block text-sm font-medium text-foreground">
+              Pickup Address <span className="text-red-500">*</span>
+            </label>
+            <textarea
+              id="donation-address"
+              name="address"
+              required
+              rows={3}
+              placeholder="Street, city, state, ZIP"
+              className={`w-full rounded-lg border bg-background px-4 py-3 text-foreground placeholder:text-text-secondary ${
+                state?.errors?.address ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-input focus:border-primary focus:ring-primary"
+              }`}
+              aria-invalid={state?.errors?.address ? "true" : "false"}
+              aria-describedby="donation-address-error"
+            />
+            {state?.errors?.address && (
+              <p id="donation-address-error" className="text-sm text-red-500" role="alert">{state.errors.address[0]}</p>
+            )}
+          </div>
+        )}
 
         <button
           type="submit"

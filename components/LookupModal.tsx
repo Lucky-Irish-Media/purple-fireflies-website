@@ -241,15 +241,20 @@ export function LookupModal({ type, onClose }: LookupModalProps) {
                   <p className="font-medium text-foreground">
                     {rsvp.adults} adult{rsvp.adults === 1 ? "" : "s"} · {rsvp.children} child{rsvp.children === 1 ? "" : "ren"}
                   </p>
-                  <p className="text-sm text-text-secondary">{new Date(rsvp.created_at).toLocaleDateString()}</p>
+                  <p className="text-sm text-text-secondary">
+                    {rsvp.bringing_donations ? "Bringing donations" : "Not bringing donations"} · {new Date(rsvp.created_at).toLocaleDateString()}
+                  </p>
                 </div>
               ))}
             {type === "christmas-dinner-donation" &&
               christmasDinnerDonations?.map((donation) => (
                 <div key={donation.id} className="rounded-lg border border-primary/10 p-3">
                   <p className="font-medium text-foreground">
-                    {donation.timing === "event" ? "Coming to the event" : "Want to drop off before"}
+                    {donation.method === "pickup" ? "Request pickup" : "Want to meet up"}
                   </p>
+                  {donation.method === "pickup" && donation.address && (
+                    <p className="text-sm text-text-secondary">{donation.address}</p>
+                  )}
                   <p className="text-sm text-text-secondary">{new Date(donation.created_at).toLocaleDateString()}</p>
                 </div>
               ))}

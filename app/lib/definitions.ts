@@ -937,11 +937,17 @@ const rsvpCount = z.preprocess(
   z.coerce.number().int().min(0).max(50),
 );
 
+const rsvpCheckbox = z.preprocess(
+  (value) => value === true || value === "true" || value === "on" || value === "1",
+  z.boolean(),
+);
+
 export const ChristmasDinnerRsvpSchema = z
   .object({
     email: z.string().email({ message: "Please enter a valid email." }).trim(),
     adults: rsvpCount,
     children: rsvpCount,
+    bringingDonations: rsvpCheckbox,
   })
   .superRefine((data, ctx) => {
     if (data.adults + data.children < 1) {
@@ -959,39 +965,53 @@ export type ChristmasDinnerRsvpFormState =
         email?: string[];
         adults?: string[];
         children?: string[];
+        bringingDonations?: string[];
       };
       message?: string;
       success?: boolean;
     }
   | undefined;
 
-export const CHRISTMAS_DINNER_DONATION_TIMING_VALUES = ["event", "before"] as const;
-export type ChristmasDinnerDonationTiming = (typeof CHRISTMAS_DINNER_DONATION_TIMING_VALUES)[number];
+export const CHRISTMAS_DINNER_DONATION_METHOD_VALUES = ["pickup", "meetup"] as const;
+export type ChristmasDinnerDonationMethod = (typeof CHRISTMAS_DINNER_DONATION_METHOD_VALUES)[number];
 
-export const CHRISTMAS_DINNER_DONATION_TIMING_OPTIONS: { value: ChristmasDinnerDonationTiming; label: string }[] = [
-  { value: "event", label: "Coming to the event" },
-  { value: "before", label: "Want to drop off before" },
+export const CHRISTMAS_DINNER_DONATION_METHOD_OPTIONS: { value: ChristmasDinnerDonationMethod; label: string }[] = [
+  { value: "pickup", label: "Request pickup" },
+  { value: "meetup", label: "Want to meet up" },
 ];
 
 export interface ChristmasDinnerDonation {
   id: number;
   email: string;
-  timing: ChristmasDinnerDonationTiming;
+  method: ChristmasDinnerDonationMethod;
+  address: string | null;
   created_at: string;
 }
 
-export const ChristmasDinnerDonationSchema = z.object({
-  email: z.string().email({ message: "Please enter a valid email." }).trim(),
-  timing: z.enum(CHRISTMAS_DINNER_DONATION_TIMING_VALUES, {
-    message: "Please choose whether you are coming to the event or dropping off before.",
-  }),
-});
+export const ChristmasDinnerDonationSchema = z
+  .object({
+    email: z.string().email({ message: "Please enter a valid email." }).trim(),
+    method: z.enum(CHRISTMAS_DINNER_DONATION_METHOD_VALUES, {
+      message: "Please choose request pickup or want to meet up.",
+    }),
+    address: z.string().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.method === "pickup" && (!data.address || data.address.trim().length === 0)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Address is required for pickup.",
+        path: ["address"],
+      });
+    }
+  });
 
 export type ChristmasDinnerDonationFormState =
   | {
       errors?: {
         email?: string[];
-        timing?: string[];
+        method?: string[];
+        address?: string[];
       };
       message?: string;
       success?: boolean;

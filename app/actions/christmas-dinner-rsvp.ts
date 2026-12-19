@@ -19,6 +19,7 @@ export async function submitChristmasDinnerRsvp(
       email: formData.get("email"),
       adults: formData.get("adults"),
       children: formData.get("children"),
+      bringingDonations: formData.get("bringingDonations"),
     });
 
     if (!validated.success) {
@@ -30,6 +31,7 @@ export async function submitChristmasDinnerRsvp(
       email: data.email.toLowerCase(),
       adults: data.adults,
       children: data.children,
+      bringing_donations: data.bringingDonations ? 1 : 0,
     });
 
     revalidatePath("/programs/winter-food-drive/christmas-dinner");

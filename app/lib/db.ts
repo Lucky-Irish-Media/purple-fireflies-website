@@ -3124,15 +3124,16 @@ export async function createChristmasDinnerRsvp(data: {
   email: string;
   adults: number;
   children: number;
+  bringing_donations: number;
 }): Promise<ChristmasDinnerRsvp> {
   const db = await getDB();
   const result = await db
     .prepare(
-      `INSERT INTO christmas_dinner_rsvps (email, adults, children)
-       VALUES (?, ?, ?)
+      `INSERT INTO christmas_dinner_rsvps (email, adults, children, bringing_donations)
+       VALUES (?, ?, ?, ?)
        RETURNING *`
     )
-    .bind(data.email, data.adults, data.children)
+    .bind(data.email, data.adults, data.children, data.bringing_donations ? 1 : 0)
     .first<ChristmasDinnerRsvp>();
   if (!result) throw new Error("Failed to create Christmas Dinner RSVP");
   return result;
@@ -3157,16 +3158,17 @@ export async function getChristmasDinnerRsvpsByEmail(email: string): Promise<Chr
 
 export async function createChristmasDinnerDonation(data: {
   email: string;
-  timing: string;
+  method: string;
+  address?: string | null;
 }): Promise<ChristmasDinnerDonation> {
   const db = await getDB();
   const result = await db
     .prepare(
-      `INSERT INTO christmas_dinner_donations (email, timing)
-       VALUES (?, ?)
+      `INSERT INTO christmas_dinner_donations (email, method, address)
+       VALUES (?, ?, ?)
        RETURNING *`
     )
-    .bind(data.email, data.timing)
+    .bind(data.email, data.method, data.address ?? null)
     .first<ChristmasDinnerDonation>();
   if (!result) throw new Error("Failed to create Christmas Dinner donation");
   return result;

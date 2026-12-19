@@ -17,7 +17,8 @@ export async function submitChristmasDinnerDonation(
 
     const validated = ChristmasDinnerDonationSchema.safeParse({
       email: formData.get("email"),
-      timing: formData.get("timing"),
+      method: formData.get("method"),
+      address: formData.get("address") || undefined,
     });
 
     if (!validated.success) {
@@ -27,7 +28,8 @@ export async function submitChristmasDinnerDonation(
     const data = validated.data;
     await createChristmasDinnerDonation({
       email: data.email.toLowerCase(),
-      timing: data.timing,
+      method: data.method,
+      address: data.method === "pickup" ? data.address?.trim() : null,
     });
 
     revalidatePath("/programs/winter-food-drive/christmas-dinner");

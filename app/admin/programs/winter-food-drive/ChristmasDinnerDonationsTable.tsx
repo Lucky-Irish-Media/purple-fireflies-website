@@ -7,9 +7,9 @@ import { formatDateTime } from "@/app/admin/lib/utils";
 
 const columnHelper = createColumnHelper<ChristmasDinnerDonation>();
 
-const timingLabels: Record<string, string> = {
-  event: "Coming to the event",
-  before: "Want to drop off before",
+const methodLabels: Record<string, string> = {
+  pickup: "Request pickup",
+  meetup: "Want to meet up",
 };
 
 export default function ChristmasDinnerDonationsTable({
@@ -17,8 +17,8 @@ export default function ChristmasDinnerDonationsTable({
 }: {
   initialData: ChristmasDinnerDonation[];
 }) {
-  const comingCount = initialData.filter((donation) => donation.timing === "event").length;
-  const dropoffCount = initialData.filter((donation) => donation.timing === "before").length;
+  const pickupCount = initialData.filter((donation) => donation.method === "pickup").length;
+  const meetupCount = initialData.filter((donation) => donation.method === "meetup").length;
 
   const columns = [
     columnHelper.accessor("email", {
@@ -26,10 +26,15 @@ export default function ChristmasDinnerDonationsTable({
       filterFn: filterFns.includesString,
       cell: (info) => <span className="text-text-secondary">{info.getValue()}</span>,
     }),
-    columnHelper.accessor("timing", {
-      header: "Donation Timing",
+    columnHelper.accessor("method", {
+      header: "Donation Method",
       filterFn: filterFns.equals,
-      cell: (info) => <span className="text-foreground font-medium">{timingLabels[info.getValue()] ?? info.getValue()}</span>,
+      cell: (info) => <span className="text-foreground font-medium">{methodLabels[info.getValue()] ?? info.getValue()}</span>,
+    }),
+    columnHelper.accessor("address", {
+      header: "Pickup Address",
+      enableColumnFilter: false,
+      cell: (info) => <span className="text-text-secondary">{info.getValue() || "-"}</span>,
     }),
     columnHelper.accessor("created_at", {
       header: "Submitted",
@@ -43,8 +48,8 @@ export default function ChristmasDinnerDonationsTable({
   return (
     <div className="space-y-4">
       <p className="text-sm text-text-secondary">
-        {initialData.length} donation response{initialData.length === 1 ? "" : "s"} · {comingCount} coming to the event ·{" "}
-        {dropoffCount} drop off before
+        {initialData.length} donation response{initialData.length === 1 ? "" : "s"} · {pickupCount} request pickup ·{" "}
+        {meetupCount} want to meet up
       </p>
       <DataTable
         data={initialData}

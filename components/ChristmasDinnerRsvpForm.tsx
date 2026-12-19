@@ -24,6 +24,10 @@ export default function ChristmasDinnerRsvpForm() {
     <div>
       <h2 className="mb-4 text-2xl font-bold text-foreground">RSVP for Christmas Dinner</h2>
 
+      <p className="mb-4 text-sm text-text-secondary">
+        Coming to the event? Let us know who is coming and whether you may also bring donations.
+      </p>
+
       <p className="mb-6">
         <button type="button" onClick={() => setShowLookup(true)} className="text-sm font-medium text-primary hover:underline">
           Look up my existing signups →
@@ -98,6 +102,22 @@ export default function ChristmasDinnerRsvpForm() {
           />
           {state?.errors?.children && (
             <p id="children-error" className="text-sm text-red-500" role="alert">{state.errors.children[0]}</p>
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <label htmlFor="bringingDonations" className="flex items-center gap-3 text-sm font-medium text-foreground">
+            <input
+              type="checkbox"
+              id="bringingDonations"
+              name="bringingDonations"
+              className="h-4 w-4 rounded border-input text-primary focus:ring-primary"
+            />
+            Bringing Donations
+          </label>
+          <p className="text-sm text-text-secondary">Check this if you may also bring donations to the event.</p>
+          {state?.errors?.bringingDonations && (
+            <p id="bringingDonations-error" className="text-sm text-red-500" role="alert">{state.errors.bringingDonations[0]}</p>
           )}
         </div>
 
