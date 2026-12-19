@@ -3,7 +3,7 @@
 import { createColumnHelper, filterFns, type ColumnDef } from "@tanstack/react-table";
 import type { ChristmasDinnerDonation } from "@/app/lib/definitions";
 import { DataTable } from "@/app/admin/components/DataTable";
-import { formatDateTime } from "@/app/admin/lib/utils";
+import { formatDateTime, formatPhone } from "@/app/admin/lib/utils";
 
 const columnHelper = createColumnHelper<ChristmasDinnerDonation>();
 
@@ -25,6 +25,11 @@ export default function ChristmasDinnerDonationsTable({
       header: "Email",
       filterFn: filterFns.includesString,
       cell: (info) => <span className="text-text-secondary">{info.getValue()}</span>,
+    }),
+    columnHelper.accessor("phone", {
+      header: "Phone",
+      enableColumnFilter: false,
+      cell: (info) => <span className="text-text-secondary">{info.getValue() ? formatPhone(info.getValue()!) : "-"}</span>,
     }),
     columnHelper.accessor("method", {
       header: "Donation Method",

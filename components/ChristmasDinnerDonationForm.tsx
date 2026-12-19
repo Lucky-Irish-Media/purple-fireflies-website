@@ -64,6 +64,27 @@ export default function ChristmasDinnerDonationForm() {
           )}
         </div>
 
+        <div className="space-y-2">
+          <label htmlFor="donation-phone" className="block text-sm font-medium text-foreground">
+            Phone Number <span className="text-red-500">*</span>
+          </label>
+          <input
+            type="tel"
+            id="donation-phone"
+            name="phone"
+            required
+            placeholder="(555) 123-4567"
+            className={`w-full rounded-lg border bg-background px-4 py-3 text-foreground placeholder:text-text-secondary ${
+              state?.errors?.phone ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-input focus:border-primary focus:ring-primary"
+            }`}
+            aria-invalid={state?.errors?.phone ? "true" : "false"}
+            aria-describedby="donation-phone-error"
+          />
+          {state?.errors?.phone && (
+            <p id="donation-phone-error" className="text-sm text-red-500" role="alert">{state.errors.phone[0]}</p>
+          )}
+        </div>
+
         <fieldset
           className="space-y-3"
           aria-invalid={state?.errors?.method ? "true" : "false"}

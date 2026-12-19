@@ -3158,17 +3158,18 @@ export async function getChristmasDinnerRsvpsByEmail(email: string): Promise<Chr
 
 export async function createChristmasDinnerDonation(data: {
   email: string;
+  phone: string;
   method: string;
   address?: string | null;
 }): Promise<ChristmasDinnerDonation> {
   const db = await getDB();
   const result = await db
     .prepare(
-      `INSERT INTO christmas_dinner_donations (email, method, address)
-       VALUES (?, ?, ?)
+      `INSERT INTO christmas_dinner_donations (email, phone, method, address)
+       VALUES (?, ?, ?, ?)
        RETURNING *`
     )
-    .bind(data.email, data.method, data.address ?? null)
+    .bind(data.email, data.phone, data.method, data.address ?? null)
     .first<ChristmasDinnerDonation>();
   if (!result) throw new Error("Failed to create Christmas Dinner donation");
   return result;

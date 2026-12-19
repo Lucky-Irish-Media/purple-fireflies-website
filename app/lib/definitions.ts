@@ -983,6 +983,7 @@ export const CHRISTMAS_DINNER_DONATION_METHOD_OPTIONS: { value: ChristmasDinnerD
 export interface ChristmasDinnerDonation {
   id: number;
   email: string;
+  phone: string | null;
   method: ChristmasDinnerDonationMethod;
   address: string | null;
   created_at: string;
@@ -991,6 +992,7 @@ export interface ChristmasDinnerDonation {
 export const ChristmasDinnerDonationSchema = z
   .object({
     email: z.string().email({ message: "Please enter a valid email." }).trim(),
+    phone: z.string().regex(phoneRegex, { message: "Please enter a valid phone number." }).trim(),
     method: z.enum(CHRISTMAS_DINNER_DONATION_METHOD_VALUES, {
       message: "Please choose request pickup or want to meet up.",
     }),
@@ -1010,6 +1012,7 @@ export type ChristmasDinnerDonationFormState =
   | {
       errors?: {
         email?: string[];
+        phone?: string[];
         method?: string[];
         address?: string[];
       };

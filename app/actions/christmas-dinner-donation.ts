@@ -17,6 +17,7 @@ export async function submitChristmasDinnerDonation(
 
     const validated = ChristmasDinnerDonationSchema.safeParse({
       email: formData.get("email"),
+      phone: formData.get("phone"),
       method: formData.get("method"),
       address: formData.get("address") || undefined,
     });
@@ -28,6 +29,7 @@ export async function submitChristmasDinnerDonation(
     const data = validated.data;
     await createChristmasDinnerDonation({
       email: data.email.toLowerCase(),
+      phone: data.phone,
       method: data.method,
       address: data.method === "pickup" ? data.address?.trim() : null,
     });

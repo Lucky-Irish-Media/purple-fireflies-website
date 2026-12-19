@@ -252,6 +252,7 @@ export function LookupModal({ type, onClose }: LookupModalProps) {
                   <p className="font-medium text-foreground">
                     {donation.method === "pickup" ? "Request pickup" : "Want to meet up"}
                   </p>
+                  {donation.phone && <p className="text-sm text-text-secondary">{donation.phone}</p>}
                   {donation.method === "pickup" && donation.address && (
                     <p className="text-sm text-text-secondary">{donation.address}</p>
                   )}
