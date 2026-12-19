@@ -1,6 +1,12 @@
 export const dynamic = "force-dynamic";
 
 import Link from "next/link";
+import AcceptableDonationsList from "@/components/AcceptableDonationsList";
+
+export const metadata = {
+  title: "Winter Food Drive and Christmas Dinner | Purple Fireflies",
+  description: "Join the Winter Food Drive and Christmas Dinner with Love Light Movement and Purple Fireflies.",
+};
 
 export default async function WinterFoodDrivePage() {
   return (
@@ -12,7 +18,7 @@ export default async function WinterFoodDrivePage() {
         <div className="px-4 pt-16 pb-12 text-center">
           <div className="max-w-2xl mx-auto">
             <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-white leading-tight mb-4">
-              Winter Food Drive
+              Winter Food Drive and Christmas Dinner
             </h1>
             <p className="text-lg leading-8 mb-4" style={{ color: "rgba(255,255,255,0.75)", maxWidth: 520, margin: "0 auto 1rem" }}>
               Love Light Movement and Purple Fireflies are teaming up this winter so we can all help make sure our neighbors have enough to eat.
@@ -31,7 +37,7 @@ export default async function WinterFoodDrivePage() {
             When Athens restaurants and establishments slow down in winter, less surplus food is available to rescue and share with our community. Together, we can help fill the gap.
           </p>
           {/* CTA cards */}
-          <h2 className="text-2xl font-bold text-foreground mb-6">Get Involved</h2>
+          <h2 className="text-2xl font-bold text-foreground mb-6">Food Drive</h2>
           <div className="grid gap-6 sm:grid-cols-2">
             <div
               className="rounded-xl p-6 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-md"
@@ -64,6 +70,27 @@ export default async function WinterFoodDrivePage() {
               </Link>
             </div>
           </div>
+
+          <section className="space-y-4 pt-6">
+            <h2 className="text-2xl font-bold text-foreground">Christmas Dinner</h2>
+            <p className="text-lg text-text-secondary leading-relaxed">
+              Join us for a Christmas dinner on Christmas Day. We will be serving a free dinner, with gifts for the children and winter items for the adults. Time: TBA.
+            </p>
+            <p className="text-lg text-text-secondary leading-relaxed">
+              The Plains United Methodist Church
+              <br />
+              3 N Plains Rd, The Plains, OH 45780
+            </p>
+            <AcceptableDonationsList headingLevel="h3" />
+            <p>
+              <Link
+                href="/programs/winter-food-drive/christmas-dinner"
+                className="inline-flex items-center gap-1 rounded-lg bg-primary px-6 py-3 text-lg font-medium text-primary-foreground hover:bg-primary/90"
+              >
+                RSVP for Christmas Dinner →
+              </Link>
+            </p>
+          </section>
         </div>
       </section>
     </div>

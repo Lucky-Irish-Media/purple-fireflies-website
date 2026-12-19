@@ -1,0 +1,55 @@
+const DONATION_GROUPS = [
+  {
+    heading: "Toiletries",
+    items: [
+      "Toothpaste",
+      "Toothbrush",
+      "Deodorant",
+      "Feminine hygiene",
+      "Shampoo",
+      "Conditioner",
+    ],
+  },
+  {
+    heading: "Clothing and supplies",
+    items: [
+      "Socks",
+      "Blankets",
+      "Sleeping bags",
+      "Backpacks",
+      "Hand warmers",
+      "Jackets",
+      "Gloves",
+      "Beanies",
+    ],
+  },
+];
+
+export default function AcceptableDonationsList({
+  headingLevel = "h2",
+}: {
+  headingLevel?: "h2" | "h3";
+}) {
+  const Heading = headingLevel;
+  const SubHeading = headingLevel === "h3" ? "h4" : "h3";
+  return (
+    <section className="space-y-4">
+      <Heading className="text-xl font-bold text-foreground">Acceptable Donations</Heading>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {DONATION_GROUPS.map((group) => (
+          <div key={group.heading} className="rounded-lg border border-primary/10 p-4">
+            <SubHeading className="mb-2 text-base font-semibold text-foreground">{group.heading}</SubHeading>
+            <ul className="list-disc space-y-1 pl-5 text-sm text-text-secondary">
+              {group.items.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <p className="text-sm font-medium text-text-secondary">
+        All clothes should be in good condition and gently used.
+      </p>
+    </section>
+  );
+}

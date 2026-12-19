@@ -1,6 +1,6 @@
 "use server";
 
-import { getMealSignupsByEmail, getDriverVolunteersByEmail, getDonationSignupsByEmail, getVolunteerSignupsByEmail, getFrozenMealRequestsByEmail } from "@/app/lib/db";
+import { getMealSignupsByEmail, getDriverVolunteersByEmail, getDonationSignupsByEmail, getVolunteerSignupsByEmail, getFrozenMealRequestsByEmail, getChristmasDinnerRsvpsByEmail } from "@/app/lib/db";
 
 export async function getMyMealSignups(email: string) {
   try {
@@ -41,5 +41,15 @@ export async function getMyVolunteerMealSignups(email: string) {
   } catch (e) {
     console.error("lookup volunteer meal signups error:", e);
     return { signups: [], error: "Failed to look up signups. Please try again." };
+  }
+}
+
+export async function getMyChristmasDinnerRsvps(email: string) {
+  try {
+    const rsvps = await getChristmasDinnerRsvpsByEmail(email);
+    return { rsvps, error: null };
+  } catch (e) {
+    console.error("lookup Christmas Dinner RSVPs error:", e);
+    return { rsvps: [], error: "Failed to look up RSVPs. Please try again." };
   }
 }

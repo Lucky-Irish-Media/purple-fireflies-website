@@ -1,6 +1,12 @@
 export const dynamic = "force-dynamic";
 
-import { getDonationRequests, getAllDonationSignups, getVolunteerDays, getAllVolunteerSignups } from "@/app/lib/db";
+import {
+  getDonationRequests,
+  getAllDonationSignups,
+  getVolunteerDays,
+  getAllVolunteerSignups,
+  getChristmasDinnerRsvps,
+} from "@/app/lib/db";
 import WinterFoodDriveTabs from "./WinterFoodDriveTabs";
 
 export default async function AdminWinterFoodDrivePage() {
@@ -8,6 +14,7 @@ export default async function AdminWinterFoodDrivePage() {
   const signups = await getAllDonationSignups();
   const volunteerDays = await getVolunteerDays();
   const volunteerSignups = await getAllVolunteerSignups();
+  const christmasDinnerRsvps = await getChristmasDinnerRsvps();
 
   return (
     <div className="space-y-8">
@@ -17,6 +24,7 @@ export default async function AdminWinterFoodDrivePage() {
         signups={signups}
         volunteerDays={volunteerDays}
         volunteerSignups={volunteerSignups}
+        christmasDinnerRsvps={christmasDinnerRsvps}
       />
     </div>
   );

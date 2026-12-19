@@ -50,6 +50,7 @@ import type {
   FrozenMealRequestWithDetails,
   FrozenMealRequestStatus,
   BlackoutDeliveryDate,
+  ChristmasDinnerRsvp,
 } from "@/app/lib/definitions";
 import { getDeliveryDay, getMealsCapForDate, formatFrozenWeekLabel, type DeliveryDay } from "@/app/lib/delivery-day";
 import { ALWAYS_AVAILABLE_DRIVERS, getAlwaysAvailableDriverByEmail, type AlwaysAvailableDriverOption } from "@/app/lib/always-available-drivers";
@@ -3114,6 +3115,44 @@ export async function upsertParticipantProgram(participantId: number, program: s
     .prepare("INSERT OR IGNORE INTO participant_programs (participant_id, program) VALUES (?, ?)")
     .bind(participantId, program)
     .run();
+}
+
+// ---- Christmas Dinner RSVPs (Winter Food Drive) ----
+
+export async function createChristmasDinnerRsvp(data: {
+  email: string;
+  adults: number;
+  children: number;
+  bringing_donations: number;
+}): Promise<ChristmasDinnerRsvp> {
+  const db = await getDB();
+  const result = await db
+    .prepare(
+      `INSERT INTO christmas_dinner_rsvps (email, adults, children, bringing_donations)
+       VALUES (?, ?, ?, ?)
+       RETURNING *`
+    )
+    .bind(data.email, data.adults, data.children, data.bringing_donations ? 1 : 0)
+    .first<ChristmasDinnerRsvp>();
+  if (!result) throw new Error("Failed to create Christmas Dinner RSVP");
+  return result;
+}
+
+export async function getChristmasDinnerRsvps(): Promise<ChristmasDinnerRsvp[]> {
+  const db = await getDB();
+  const res = await db
+    .prepare("SELECT * FROM christmas_dinner_rsvps ORDER BY created_at DESC, id DESC")
+    .all<ChristmasDinnerRsvp>();
+  return res.results || [];
+}
+
+export async function getChristmasDinnerRsvpsByEmail(email: string): Promise<ChristmasDinnerRsvp[]> {
+  const db = await getDB();
+  const res = await db
+    .prepare("SELECT * FROM christmas_dinner_rsvps WHERE LOWER(email) = LOWER(?) ORDER BY created_at DESC, id DESC")
+    .bind(email)
+    .all<ChristmasDinnerRsvp>();
+  return res.results || [];
 }
 
 // ---- Volunteer Days / Kitchen Volunteers (Winter Food Drive) ----

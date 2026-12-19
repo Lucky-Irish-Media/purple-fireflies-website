@@ -921,6 +921,57 @@ export type DonationPledgeFormState =
   | { errors?: { name?: string[]; email?: string[]; phone?: string[]; contactMethod?: string[]; notes?: string[]; lines?: string[] }; message?: string; success?: boolean }
   | undefined;
 
+// ---- Christmas Dinner (Winter Food Drive) ----
+
+export interface ChristmasDinnerRsvp {
+  id: number;
+  email: string;
+  adults: number;
+  children: number;
+  bringing_donations: number;
+  created_at: string;
+}
+
+const rsvpCount = z.preprocess(
+  (value) => (value === null || value === undefined || value === "" ? 0 : value),
+  z.coerce.number().int().min(0).max(50),
+);
+
+const rsvpCheckbox = z.preprocess(
+  (value) => value === true || value === "true" || value === "on" || value === "1",
+  z.boolean(),
+);
+
+export const ChristmasDinnerRsvpSchema = z
+  .object({
+    email: z.string().email({ message: "Please enter a valid email." }).trim(),
+    adults: rsvpCount,
+    children: rsvpCount,
+    bringingDonations: rsvpCheckbox,
+  })
+  .superRefine((data, ctx) => {
+    if (data.adults + data.children < 1) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Please enter at least one adult or child.",
+        path: ["adults"],
+      });
+    }
+  });
+
+export type ChristmasDinnerRsvpFormState =
+  | {
+      errors?: {
+        email?: string[];
+        adults?: string[];
+        children?: string[];
+        bringingDonations?: string[];
+      };
+      message?: string;
+      success?: boolean;
+    }
+  | undefined;
+
 // ---- Volunteer Days / Kitchen Volunteers (Winter Food Drive) ----
 
 export type VolunteerRole = "cooking" | "cleaning" | "packing";
