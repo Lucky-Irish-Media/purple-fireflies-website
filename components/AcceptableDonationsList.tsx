@@ -35,6 +35,9 @@ export default function AcceptableDonationsList({
   return (
     <section className="space-y-4">
       <Heading className="text-xl font-bold text-foreground">Acceptable Donations</Heading>
+      <p className="text-sm font-bold text-red-600">
+        All clothes should be in good condition and gently used.
+      </p>
       <div className="grid gap-4 sm:grid-cols-2">
         {DONATION_GROUPS.map((group) => (
           <div key={group.heading} className="rounded-lg border border-primary/10 p-4">
@@ -47,9 +50,6 @@ export default function AcceptableDonationsList({
           </div>
         ))}
       </div>
-      <p className="text-sm font-medium text-text-secondary">
-        All clothes should be in good condition and gently used.
-      </p>
     </section>
   );
 }
