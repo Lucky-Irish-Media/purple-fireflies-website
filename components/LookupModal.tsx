@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { getMyMealSignups, getMyDriverVolunteerSignups, getMyDonationSignups, getMyVolunteerMealSignups } from "@/app/actions/lookup-signups";
-import type { MealSignup, FrozenMealRequestWithDetails, DriverVolunteer, VolunteerSignupWithDay, DonationSignupWithParticipant } from "@/app/lib/definitions";
+import { getMyMealSignups, getMyDriverVolunteerSignups, getMyDonationSignups, getMyVolunteerMealSignups, getMyChristmasDinnerRsvps, getMyChristmasDinnerDonations } from "@/app/actions/lookup-signups";
+import type { MealSignup, FrozenMealRequestWithDetails, DriverVolunteer, VolunteerSignupWithDay, DonationSignupWithParticipant, ChristmasDinnerRsvp, ChristmasDinnerDonation } from "@/app/lib/definitions";
 import { formatArrivalDetails } from "@/app/lib/volunteer-day";
 
 interface LookupModalProps {
-  type: "meal" | "driver" | "donation" | "volunteer-meal";
+  type: "meal" | "driver" | "donation" | "volunteer-meal" | "christmas-dinner" | "christmas-dinner-donation";
   onClose: () => void;
 }
 
@@ -18,6 +18,8 @@ export function LookupModal({ type, onClose }: LookupModalProps) {
   const [driverSignups, setDriverSignups] = useState<DriverVolunteer[] | null>(null);
   const [donationSignups, setDonationSignups] = useState<DonationSignupWithParticipant[] | null>(null);
   const [volunteerMealSignups, setVolunteerMealSignups] = useState<VolunteerSignupWithDay[] | null>(null);
+  const [christmasDinnerRsvps, setChristmasDinnerRsvps] = useState<ChristmasDinnerRsvp[] | null>(null);
+  const [christmasDinnerDonations, setChristmasDinnerDonations] = useState<ChristmasDinnerDonation[] | null>(null);
   const [error, setError] = useState("");
 
   async function handleLookup(e: React.FormEvent) {
@@ -47,6 +49,20 @@ export function LookupModal({ type, onClose }: LookupModalProps) {
       } else {
         setVolunteerMealSignups(result.signups as VolunteerSignupWithDay[]);
       }
+    } else if (type === "christmas-dinner") {
+      const result = await getMyChristmasDinnerRsvps(email);
+      if (result.error) {
+        setError(result.error);
+      } else {
+        setChristmasDinnerRsvps(result.rsvps as ChristmasDinnerRsvp[]);
+      }
+    } else if (type === "christmas-dinner-donation") {
+      const result = await getMyChristmasDinnerDonations(email);
+      if (result.error) {
+        setError(result.error);
+      } else {
+        setChristmasDinnerDonations(result.donations as ChristmasDinnerDonation[]);
+      }
     } else {
       const result = await getMyDonationSignups(email);
       if (result.error) {
@@ -63,6 +79,8 @@ export function LookupModal({ type, onClose }: LookupModalProps) {
     type === "meal" ? "Your Meal Delivery Signups" :
     type === "driver" ? "Your Driver Volunteer Signups" :
     type === "volunteer-meal" ? "Your Kitchen Volunteer Signups" :
+    type === "christmas-dinner" ? "Your Christmas Dinner RSVPs" :
+    type === "christmas-dinner-donation" ? "Your Christmas Dinner Donations" :
     "Your Donation Pledges";
 
   return (
@@ -77,7 +95,7 @@ export function LookupModal({ type, onClose }: LookupModalProps) {
           </button>
         </div>
 
-        {!mealSignups && !driverSignups && !donationSignups && !volunteerMealSignups ? (
+        {!mealSignups && !driverSignups && !donationSignups && !volunteerMealSignups && !christmasDinnerRsvps && !christmasDinnerDonations ? (
           <form onSubmit={handleLookup} className="space-y-4">
             <div className="space-y-2">
               <label htmlFor="lookup-email" className="block text-sm font-medium text-foreground">
@@ -115,6 +133,12 @@ export function LookupModal({ type, onClose }: LookupModalProps) {
             )}
             {type === "volunteer-meal" && volunteerMealSignups && volunteerMealSignups.length === 0 && (
               <p className="text-text-secondary">No kitchen volunteer signups found for this email.</p>
+            )}
+            {type === "christmas-dinner" && christmasDinnerRsvps && christmasDinnerRsvps.length === 0 && (
+              <p className="text-text-secondary">No Christmas Dinner RSVPs found for this email.</p>
+            )}
+            {type === "christmas-dinner-donation" && christmasDinnerDonations && christmasDinnerDonations.length === 0 && (
+              <p className="text-text-secondary">No Christmas Dinner donations found for this email.</p>
             )}
             {type === "meal" &&
               frozenRequests?.map((request) => {
@@ -211,6 +235,30 @@ export function LookupModal({ type, onClose }: LookupModalProps) {
                   )}
                 </div>
               ))}
+            {type === "christmas-dinner" &&
+              christmasDinnerRsvps?.map((rsvp) => (
+                <div key={rsvp.id} className="rounded-lg border border-primary/10 p-3">
+                  <p className="font-medium text-foreground">
+                    {rsvp.adults} adult{rsvp.adults === 1 ? "" : "s"} · {rsvp.children} child{rsvp.children === 1 ? "" : "ren"}
+                  </p>
+                  <p className="text-sm text-text-secondary">
+                    {rsvp.bringing_donations ? "Bringing donations" : "Not bringing donations"} · {new Date(rsvp.created_at).toLocaleDateString()}
+                  </p>
+                </div>
+              ))}
+            {type === "christmas-dinner-donation" &&
+              christmasDinnerDonations?.map((donation) => (
+                <div key={donation.id} className="rounded-lg border border-primary/10 p-3">
+                  <p className="font-medium text-foreground">
+                    {donation.method === "pickup" ? "Request pickup" : "Want to meet up"}
+                  </p>
+                  {donation.phone && <p className="text-sm text-text-secondary">{donation.phone}</p>}
+                  {donation.method === "pickup" && donation.address && (
+                    <p className="text-sm text-text-secondary">{donation.address}</p>
+                  )}
+                  <p className="text-sm text-text-secondary">{new Date(donation.created_at).toLocaleDateString()}</p>
+                </div>
+              ))}
             <button
               onClick={() => {
                 setMealSignups(null);
@@ -218,6 +266,8 @@ export function LookupModal({ type, onClose }: LookupModalProps) {
                 setDriverSignups(null);
                 setDonationSignups(null);
                 setVolunteerMealSignups(null);
+                setChristmasDinnerRsvps(null);
+                setChristmasDinnerDonations(null);
                 setEmail("");
               }}
               className="w-full rounded-lg border border-input px-4 py-2 text-sm font-medium text-foreground hover:bg-primary/5"

@@ -1,24 +1,30 @@
 "use client";
 
 import { useState } from "react";
-import type { DonationRequest, DonationSignupWithParticipant, VolunteerDay, VolunteerSignupWithParticipant } from "@/app/lib/definitions";
+import type { DonationRequest, DonationSignupWithParticipant, VolunteerDay, VolunteerSignupWithParticipant, ChristmasDinnerRsvp, ChristmasDinnerDonation } from "@/app/lib/definitions";
 import DonationRequestsManager from "./DonationRequestsManager";
 import DonationSignupsTable from "./DonationSignupsTable";
 import VolunteerDaysTable from "./VolunteerDaysTable";
 import VolunteerSignupsTable from "./VolunteerSignupsTable";
+import ChristmasDinnerRsvpsTable from "./ChristmasDinnerRsvpsTable";
+import ChristmasDinnerDonationsTable from "./ChristmasDinnerDonationsTable";
 
-type TabKey = "requests" | "signups" | "volunteerDays" | "volunteerSignups";
+type TabKey = "requests" | "signups" | "volunteerDays" | "volunteerSignups" | "christmasDinnerRsvps" | "christmasDinnerDonations";
 
 export default function WinterFoodDriveTabs({
   requests,
   signups,
   volunteerDays,
   volunteerSignups,
+  christmasDinnerRsvps,
+  christmasDinnerDonations,
 }: {
   requests: DonationRequest[];
   signups: DonationSignupWithParticipant[];
   volunteerDays: VolunteerDay[];
   volunteerSignups: VolunteerSignupWithParticipant[];
+  christmasDinnerRsvps: ChristmasDinnerRsvp[];
+  christmasDinnerDonations: ChristmasDinnerDonation[];
 }) {
   const [activeTab, setActiveTab] = useState<TabKey>("requests");
 
@@ -38,6 +44,8 @@ export default function WinterFoodDriveTabs({
     { key: "signups", label: "Donation Signups" },
     { key: "volunteerDays", label: "Volunteer Days" },
     { key: "volunteerSignups", label: "Volunteer Signups" },
+    { key: "christmasDinnerRsvps", label: "Christmas Dinner RSVPs" },
+    { key: "christmasDinnerDonations", label: "Christmas Dinner Donations" },
   ];
 
   return (
@@ -67,6 +75,12 @@ export default function WinterFoodDriveTabs({
       )}
       {activeTab === "volunteerSignups" && (
         <VolunteerSignupsTable initialData={volunteerSignups} />
+      )}
+      {activeTab === "christmasDinnerRsvps" && (
+        <ChristmasDinnerRsvpsTable initialData={christmasDinnerRsvps} />
+      )}
+      {activeTab === "christmasDinnerDonations" && (
+        <ChristmasDinnerDonationsTable initialData={christmasDinnerDonations} />
       )}
     </div>
   );
