@@ -85,6 +85,7 @@ export default async function WinterFoodDrivePage() {
             <p className="text-lg text-text-secondary leading-relaxed">
               If you can&apos;t make the dinner but want to donate items for the event, Purple Fireflies can arrange a pickup time on the 23rd or 24th.
             </p>
+            <h3 className="text-xl font-bold text-foreground">Details</h3>
             <p className="text-lg text-text-secondary leading-relaxed">
               The Plains United Methodist Church
               <br />
