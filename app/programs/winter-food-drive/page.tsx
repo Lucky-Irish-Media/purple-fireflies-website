@@ -74,19 +74,16 @@ export default async function WinterFoodDrivePage() {
           <section className="space-y-4 pt-6">
             <h2 className="text-2xl font-bold text-foreground">Christmas Dinner</h2>
             <p className="text-lg text-text-secondary leading-relaxed">
-              Join us to build community through food!
+              Join us for a Christmas meal on Christmas Day to build community through food!
             </p>
             <p className="text-lg text-text-secondary leading-relaxed">
-              Join us for a Christmas meal on Christmas Day!
-            </p>
-            <p className="text-lg text-text-secondary leading-relaxed">
-              There will be good food, toys and jackets available from the Love Light Movement. Purple Fireflies will bring cookies.
+              There will be good food, toys, and jackets available from the Love Light Movement, donated by the community. Purple Fireflies will bring cookies.
             </p>
             <p className="text-lg text-text-secondary leading-relaxed">
               Do you want to help people in your community by donating items? Bring it with you and put it under the tree! Stay and have a meal with some amazing people.
             </p>
             <p className="text-lg text-text-secondary leading-relaxed">
-              If you can&apos;t make the dinner, but want to donate items for the event, Purple Fireflies will arrange a pickup time on the 23rd or the 24th.
+              If you can&apos;t make the dinner but want to donate items for the event, Purple Fireflies can arrange a pickup time on the 23rd or 24th.
             </p>
             <p className="text-lg text-text-secondary leading-relaxed">
               The Plains United Methodist Church
