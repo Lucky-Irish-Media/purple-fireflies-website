@@ -341,6 +341,35 @@ export default function NewslettersTable({
             </div>
 
             <div>
+              <label htmlFor="attachment" className="block text-sm font-medium text-foreground mb-1">Attachment</label>
+              <p className="mb-2 text-xs text-text-secondary">
+                Optional file (PDF, document, etc.) up to 10 MB. It is attached to newsletter emails and offered as a download on the public issue page.
+              </p>
+              {editing?.attachment_key && (
+                <div className="mb-2 flex items-center justify-between gap-3 rounded-lg border border-primary/10 px-3 py-2 text-xs">
+                  <a
+                    href={`/newsletter-images/${editing.attachment_key.split("/").map(encodeURIComponent).join("/")}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="truncate font-medium text-primary hover:underline"
+                  >
+                    {editing.attachment_name || "Current attachment"}
+                  </a>
+                  <label className="flex items-center gap-1.5 whitespace-nowrap text-text-secondary">
+                    <input type="checkbox" name="remove_attachment" className="h-4 w-4 rounded border-input" />
+                    Remove
+                  </label>
+                </div>
+              )}
+              <input
+                id="attachment"
+                name="attachment"
+                type="file"
+                className="block w-full rounded-lg border border-primary/10 bg-background px-3 py-2 text-xs text-foreground file:mr-3 file:rounded-md file:border-0 file:bg-primary/10 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-foreground"
+              />
+            </div>
+
+            <div>
               <label className="block text-sm font-medium text-foreground mb-1">Status</label>
               <select
                 name="status"

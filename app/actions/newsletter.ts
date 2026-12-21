@@ -31,6 +31,7 @@ import {
   sendNewsletterConfirmation,
   sendNewsletterIssue,
   sendNewsletterIssuesBatch,
+  type EmailAttachment,
 } from "@/app/lib/email";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 
@@ -63,6 +64,83 @@ function slugify(title: string): string {
     .trim()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
+}
+
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+
+const BLOCKED_ATTACHMENT_EXTENSIONS = new Set([
+  "exe", "bat", "cmd", "com", "scr", "msi", "dll", "jar", "apk",
+  "js", "mjs", "cjs", "jsx", "ts", "tsx", "html", "htm", "svg",
+  "php", "sh", "ps1", "vbs",
+]);
+
+type UploadedAttachment = {
+  key: string;
+  name: string;
+  type: string;
+  size: number;
+};
+
+function getFormFile(formData: FormData, field: string): File | null {
+  const value = formData.get(field);
+  if (!value || typeof value !== "object" || !("arrayBuffer" in value)) return null;
+  const file = value as File;
+  return file.size > 0 ? file : null;
+}
+
+function attachmentDisplayName(name: string): string {
+  return (name || "attachment").replace(/[\\/]/g, "_").trim().slice(0, 200) || "attachment";
+}
+
+function validateAttachment(file: File): string | null {
+  if (file.size > MAX_ATTACHMENT_BYTES) {
+    return "Attachment must be 10 MB or smaller.";
+  }
+  const displayName = attachmentDisplayName(file.name);
+  const ext = displayName.includes(".") ? displayName.split(".").pop()!.toLowerCase() : "";
+  if (BLOCKED_ATTACHMENT_EXTENSIONS.has(ext)) {
+    return "That file type can't be attached.";
+  }
+  return null;
+}
+
+async function uploadNewsletterAttachment(file: File): Promise<UploadedAttachment> {
+  const name = attachmentDisplayName(file.name);
+  const safeName = name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120) || "attachment";
+  const contentType = file.type || "application/octet-stream";
+  const key = `newsletters/attachments/${crypto.randomUUID()}-${safeName}`;
+
+  const { env } = await getCloudflareContext({ async: true });
+  await env.MEDIA_BUCKET.put(key, await file.arrayBuffer(), {
+    httpMetadata: {
+      contentType,
+      contentDisposition: `attachment; filename="${safeName}"`,
+    },
+  });
+
+  return { key, name, type: contentType, size: file.size };
+}
+
+async function deleteStoredAttachment(key: string | null | undefined): Promise<void> {
+  if (!key) return;
+  try {
+    const { env } = await getCloudflareContext({ async: true });
+    await env.MEDIA_BUCKET.delete(key);
+  } catch (e) {
+    console.error("deleteStoredAttachment error:", e);
+  }
+}
+
+async function loadNewsletterAttachment(newsletter: Newsletter): Promise<EmailAttachment | null> {
+  if (!newsletter.attachment_key) return null;
+  const { env } = await getCloudflareContext({ async: true });
+  const object = await env.MEDIA_BUCKET.get(newsletter.attachment_key);
+  if (!object) return null;
+  const bytes = await object.arrayBuffer();
+  return {
+    filename: newsletter.attachment_name || "attachment",
+    content: Buffer.from(bytes).toString("base64"),
+  };
 }
 
 const UpdateNewsletterSchema = NewsletterSchema.extend({
@@ -183,15 +261,32 @@ export async function createNewsletterAction(
 
     const { title: t, slug: s, body, excerpt, status } = validated.data;
 
-    await createNewsletter({
-      title: t,
-      slug: s,
-      body: normalizeQuillLists(body || ""),
-      excerpt: cleanOptional(excerpt),
-      status,
-      publishedAt: status === "published" ? new Date().toISOString() : null,
-      authorUserId: session.userId,
-    });
+    const attachmentFile = getFormFile(formData, "attachment");
+    let uploaded: UploadedAttachment | null = null;
+    if (attachmentFile) {
+      const attachmentError = validateAttachment(attachmentFile);
+      if (attachmentError) return { success: false, message: attachmentError };
+      uploaded = await uploadNewsletterAttachment(attachmentFile);
+    }
+
+    try {
+      await createNewsletter({
+        title: t,
+        slug: s,
+        body: normalizeQuillLists(body || ""),
+        excerpt: cleanOptional(excerpt),
+        status,
+        publishedAt: status === "published" ? new Date().toISOString() : null,
+        authorUserId: session.userId,
+        attachmentKey: uploaded?.key ?? null,
+        attachmentName: uploaded?.name ?? null,
+        attachmentType: uploaded?.type ?? null,
+        attachmentSize: uploaded?.size ?? null,
+      });
+    } catch (e) {
+      await deleteStoredAttachment(uploaded?.key);
+      throw e;
+    }
 
     const newsletters = await getNewsletters();
     revalidatePath("/admin/newsletters");
@@ -237,15 +332,50 @@ export async function updateNewsletterAction(
 
     const existing = await getNewsletterById(nid);
     const oldSlug = existing?.slug ?? null;
+    const oldAttachmentKey = existing?.attachment_key ?? null;
 
-    await updateNewsletter(nid, {
-      title: t,
-      slug: s,
-      body: normalizeQuillLists(body || ""),
-      excerpt: cleanOptional(excerpt),
-      status,
-      publishedAt: status === "published" ? new Date().toISOString() : null,
-    });
+    const attachmentFile = getFormFile(formData, "attachment");
+    const removeAttachment = formData.get("remove_attachment") === "on";
+    let uploaded: UploadedAttachment | null = null;
+    if (attachmentFile) {
+      const attachmentError = validateAttachment(attachmentFile);
+      if (attachmentError) return { success: false, message: attachmentError };
+      uploaded = await uploadNewsletterAttachment(attachmentFile);
+    }
+
+    const nextAttachment: UploadedAttachment = uploaded ?? (
+      removeAttachment
+        ? { key: "", name: "", type: "", size: 0 }
+        : {
+            key: existing?.attachment_key ?? "",
+            name: existing?.attachment_name ?? "",
+            type: existing?.attachment_type ?? "",
+            size: existing?.attachment_size ?? 0,
+          }
+    );
+    const attachmentKey = removeAttachment && !uploaded ? null : nextAttachment.key || null;
+
+    try {
+      await updateNewsletter(nid, {
+        title: t,
+        slug: s,
+        body: normalizeQuillLists(body || ""),
+        excerpt: cleanOptional(excerpt),
+        status,
+        publishedAt: status === "published" ? new Date().toISOString() : null,
+        attachmentKey,
+        attachmentName: attachmentKey ? nextAttachment.name || null : null,
+        attachmentType: attachmentKey ? nextAttachment.type || null : null,
+        attachmentSize: attachmentKey ? nextAttachment.size ?? null : null,
+      });
+    } catch (e) {
+      await deleteStoredAttachment(uploaded?.key);
+      throw e;
+    }
+
+    if (oldAttachmentKey && oldAttachmentKey !== attachmentKey) {
+      await deleteStoredAttachment(oldAttachmentKey);
+    }
 
     const newsletters = await getNewsletters();
     revalidatePath("/admin/newsletters");
@@ -276,7 +406,11 @@ export async function deleteNewsletterAction(
     const id = Number(formData.get("id"));
     if (!id) return { success: false, message: "Invalid newsletter ID." };
 
+    const existing = await getNewsletterById(id);
     await deleteNewsletter(id);
+    if (existing?.attachment_key) {
+      await deleteStoredAttachment(existing.attachment_key);
+    }
 
     const newsletters = await getNewsletters();
     revalidatePath("/admin/newsletters");
@@ -303,6 +437,11 @@ export async function sendNewsletterAction(
     const newsletter = await getNewsletterById(id);
     if (!newsletter) return { success: false, message: "Newsletter not found." };
 
+    const attachment = await loadNewsletterAttachment(newsletter);
+    if (newsletter.attachment_key && !attachment) {
+      return { success: false, message: "Newsletter attachment is missing from storage." };
+    }
+
     const recipients = await getConfirmedSubscribers(tags && tags.length ? tags : undefined);
     if (recipients.length === 0) {
       return { success: false, message: "No confirmed subscribers match the selected segment." };
@@ -313,6 +452,7 @@ export async function sendNewsletterAction(
       subject: newsletter.title,
       htmlBody: normalizeQuillLists(newsletter.body || ""),
       unsubscribeToken: r.unsubscribe_token,
+      attachment: attachment ?? undefined,
     }));
 
     const { sentCount, errors } = await sendNewsletterIssuesBatch(emails);
@@ -353,6 +493,10 @@ export async function sendTestNewsletterAction(
     }
     const newsletter = await getNewsletterById(id);
     if (!newsletter) return { success: false, message: "Newsletter not found." };
+    const attachment = await loadNewsletterAttachment(newsletter);
+    if (newsletter.attachment_key && !attachment) {
+      return { success: false, message: "Newsletter attachment is missing from storage." };
+    }
     const htmlBody = body && body.trim() !== "" ? normalizeQuillLists(body) : normalizeQuillLists(newsletter.body || "");
     const fakeToken = crypto.randomUUID();
     await sendNewsletterIssue({
@@ -360,6 +504,7 @@ export async function sendTestNewsletterAction(
       subject: `[TEST] ${newsletter.title}`,
       htmlBody,
       unsubscribeToken: fakeToken,
+      attachment: attachment ?? undefined,
     });
     return { success: true, message: `Test sent to ${toEmail}.` };
   } catch (e) {
@@ -412,6 +557,11 @@ export async function sendNewsletterToEmailsAction(
     const newsletter = await getNewsletterById(id);
     if (!newsletter) return { success: false, message: "Newsletter not found." };
 
+    const attachment = await loadNewsletterAttachment(newsletter);
+    if (newsletter.attachment_key && !attachment) {
+      return { success: false, message: "Newsletter attachment is missing from storage." };
+    }
+
     const normalizedEmails = emails.map((e) => e.trim().toLowerCase()).filter(Boolean);
     if (normalizedEmails.length === 0) {
       return { success: false, message: "No recipient emails provided." };
@@ -436,6 +586,7 @@ export async function sendNewsletterToEmailsAction(
       subject: newsletter.title,
       htmlBody: normalizeQuillLists(newsletter.body || ""),
       unsubscribeToken: r.unsubscribe_token,
+      attachment: attachment ?? undefined,
     }));
 
     const { sentCount, errors, failedEmails } = await sendNewsletterIssuesBatch(items);

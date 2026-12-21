@@ -523,6 +523,10 @@ export interface Newsletter {
   sent_at: string | null;
   recipient_count: number;
   author_user_id: number | null;
+  attachment_key: string | null;
+  attachment_name: string | null;
+  attachment_type: string | null;
+  attachment_size: number | null;
   created_at: string;
   updated_at: string;
 }
