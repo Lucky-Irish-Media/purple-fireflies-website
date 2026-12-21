@@ -2500,12 +2500,16 @@ export async function createNewsletter(data: {
   status?: NewsletterStatus;
   publishedAt?: string | null;
   authorUserId?: number | null;
+  attachmentKey?: string | null;
+  attachmentName?: string | null;
+  attachmentType?: string | null;
+  attachmentSize?: number | null;
 }): Promise<Newsletter> {
   const db = await getDB();
   const result = await db
     .prepare(
-      `INSERT INTO newsletters (title, slug, body, excerpt, status, published_at, author_user_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO newsletters (title, slug, body, excerpt, status, published_at, author_user_id, attachment_key, attachment_name, attachment_type, attachment_size)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        RETURNING *`
     )
     .bind(
@@ -2515,7 +2519,11 @@ export async function createNewsletter(data: {
       data.excerpt || null,
       data.status || "draft",
       data.publishedAt || null,
-      data.authorUserId || null
+      data.authorUserId || null,
+      data.attachmentKey || null,
+      data.attachmentName || null,
+      data.attachmentType || null,
+      data.attachmentSize ?? null
     )
     .first<Newsletter>();
   if (!result) throw new Error("Failed to create newsletter");
@@ -2529,16 +2537,33 @@ export async function updateNewsletter(id: number, data: {
   excerpt?: string | null;
   status?: NewsletterStatus;
   publishedAt?: string | null;
+  attachmentKey?: string | null;
+  attachmentName?: string | null;
+  attachmentType?: string | null;
+  attachmentSize?: number | null;
 }): Promise<Newsletter> {
   const db = await getDB();
   const result = await db
     .prepare(
       `UPDATE newsletters
-       SET title = ?, slug = ?, body = ?, excerpt = ?, status = ?, published_at = COALESCE(?, published_at), updated_at = datetime('now')
+       SET title = ?, slug = ?, body = ?, excerpt = ?, status = ?, published_at = COALESCE(?, published_at),
+           attachment_key = ?, attachment_name = ?, attachment_type = ?, attachment_size = ?, updated_at = datetime('now')
        WHERE id = ?
        RETURNING *`
     )
-    .bind(data.title, data.slug, data.body || "", data.excerpt || null, data.status || "draft", data.publishedAt || null, id)
+    .bind(
+      data.title,
+      data.slug,
+      data.body || "",
+      data.excerpt || null,
+      data.status || "draft",
+      data.publishedAt || null,
+      data.attachmentKey || null,
+      data.attachmentName || null,
+      data.attachmentType || null,
+      data.attachmentSize ?? null,
+      id
+    )
     .first<Newsletter>();
   if (!result) throw new Error("Failed to update newsletter");
   return result;

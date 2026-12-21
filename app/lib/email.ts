@@ -118,24 +118,37 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+export type EmailAttachment = {
+  filename: string;
+  /** Base64-encoded file content, as required by the Resend API. */
+  content: string;
+};
+
 export async function sendEmail(params: {
   to: string;
   subject: string;
   text: string;
   html?: string;
   from?: string;
+  attachments?: EmailAttachment[];
 }): Promise<void> {
   const apiKey = await readEnvVar("EMAIL_API_KEY");
   const from = params.from?.trim() || (await readEnvVar("EMAIL_FROM"));
 
   if (!apiKey || !from) {
-    console.log("[EMAIL STUB] Would send email:", params);
+    console.log("[EMAIL STUB] Would send email:", {
+      ...params,
+      attachments: params.attachments?.map((a) => ({
+        filename: a.filename,
+        base64Length: a.content.length,
+      })),
+    });
     return;
   }
 
   const apiUrl = (await readEnvVar("EMAIL_API_URL")) || "https://api.resend.com/emails";
 
-  const body: Record<string, string> = {
+  const body: Record<string, unknown> = {
     from,
     to: params.to,
     subject: params.subject,
@@ -143,6 +156,9 @@ export async function sendEmail(params: {
   };
   if (params.html) {
     body.html = params.html;
+  }
+  if (params.attachments && params.attachments.length > 0) {
+    body.attachments = params.attachments;
   }
 
   let lastError: Error | null = null;
@@ -574,13 +590,21 @@ export async function sendNewsletterIssue(params: {
   subject: string;
   htmlBody: string;
   unsubscribeToken: string;
+  attachment?: EmailAttachment;
 }): Promise<void> {
   const siteUrl = getSiteUrl();
   const unsubLink = `${siteUrl}/newsletters/unsubscribe?token=${params.unsubscribeToken}`;
   const body = prepareNewsletterBody(params.htmlBody);
   const html = buildNewsletterHtml(params.subject, body, unsubLink);
   const text = buildNewsletterText(params.subject, body, unsubLink);
-  await sendEmail({ to: params.to, subject: params.subject, text, html, from: await getNewsletterFrom() });
+  await sendEmail({
+    to: params.to,
+    subject: params.subject,
+    text,
+    html,
+    from: await getNewsletterFrom(),
+    attachments: params.attachment ? [params.attachment] : undefined,
+  });
 }
 
 export async function sendNewsletterIssuesBatch(
@@ -589,6 +613,7 @@ export async function sendNewsletterIssuesBatch(
     subject: string;
     htmlBody: string;
     unsubscribeToken: string;
+    attachment?: EmailAttachment;
   }>,
 ): Promise<{ sentCount: number; errors: string[]; failedEmails: string[] }> {
   const errors: string[] = [];
@@ -614,8 +639,54 @@ export async function sendNewsletterIssuesBatch(
       subject: item.subject,
       text: buildNewsletterText(item.subject, body, unsubLink),
       html: buildNewsletterHtml(item.subject, body, unsubLink),
+      ...(item.attachment ? { attachments: [item.attachment] } : {}),
     };
   });
+
+  // Resend's batch endpoint does not support attachments, so send issues with
+  // an attachment one email at a time. Sequential sends keep memory bounded
+  // when the Base64 attachment is large.
+  if (items.some((item) => item.attachment)) {
+    let sentCount = 0;
+    const failedEmails: string[] = [];
+    for (const payload of payloads) {
+      let attempt = 0;
+      let done = false;
+      while (!done) {
+        try {
+          const response = await fetch(apiUrl, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${apiKey}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(payload),
+          });
+          if (response.ok) {
+            sentCount += 1;
+            done = true;
+          } else {
+            const errorText = await response.text();
+            if (response.status === 429 && attempt < 2) {
+              attempt += 1;
+              await sleep(1000 * attempt);
+              continue;
+            }
+            errors.push(`Send to ${payload.to} failed (${response.status}): ${errorText}`);
+            failedEmails.push(payload.to);
+            done = true;
+          }
+        } catch (err) {
+          errors.push(
+            `Send to ${payload.to} error: ${err instanceof Error ? err.message : String(err)}`,
+          );
+          failedEmails.push(payload.to);
+          done = true;
+        }
+      }
+    }
+    return { sentCount, errors, failedEmails };
+  }
 
   const chunkSize = 100;
   let sentCount = 0;

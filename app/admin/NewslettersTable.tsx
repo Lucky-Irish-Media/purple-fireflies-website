@@ -45,6 +45,8 @@ export default function NewslettersTable({
   const [resendPending, setResendPending] = useState(false);
   const testEmailRefs = useRef<Record<number, HTMLInputElement | null>>({});
   const hiddenBodyRef = useRef<HTMLInputElement>(null);
+  const attachmentInputRef = useRef<HTMLInputElement>(null);
+  const removeAttachmentRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const html = normalizeQuillLists(editing?.body || "");
     if (hiddenBodyRef.current) hiddenBodyRef.current.value = html;
@@ -171,7 +173,14 @@ export default function NewslettersTable({
   }
 
   async function handleTest(id: number, email: string, body?: string) {
-    const result = await sendTestNewsletterAction(id, email, body);
+    const formData = new FormData();
+    formData.append("id", String(id));
+    formData.append("toEmail", email);
+    formData.append("body", body ?? "");
+    const file = attachmentInputRef.current?.files?.[0];
+    if (file) formData.append("attachment", file);
+    if (removeAttachmentRef.current?.checked) formData.append("remove_attachment", "on");
+    const result = await sendTestNewsletterAction(formData);
     setActionMessage({ text: result.message, success: result.success });
   }
 
@@ -338,6 +347,36 @@ export default function NewslettersTable({
                 }}
               />
               <input type="hidden" name="body" ref={hiddenBodyRef} defaultValue={editing?.body || ""} />
+            </div>
+
+            <div>
+              <label htmlFor="attachment" className="block text-sm font-medium text-foreground mb-1">Attachment</label>
+              <p className="mb-2 text-xs text-text-secondary">
+                Optional file (PDF, document, etc.) up to 10 MB. It is attached to newsletter emails and offered as a download on the public issue page.
+              </p>
+              {editing?.attachment_key && (
+                <div className="mb-2 flex items-center justify-between gap-3 rounded-lg border border-primary/10 px-3 py-2 text-xs">
+                  <a
+                    href={`/newsletter-images/${editing.attachment_key.split("/").map(encodeURIComponent).join("/")}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="truncate font-medium text-primary hover:underline"
+                  >
+                    {editing.attachment_name || "Current attachment"}
+                  </a>
+                  <label className="flex items-center gap-1.5 whitespace-nowrap text-text-secondary">
+                    <input ref={removeAttachmentRef} type="checkbox" name="remove_attachment" className="h-4 w-4 rounded border-input" />
+                    Remove
+                  </label>
+                </div>
+              )}
+              <input
+                ref={attachmentInputRef}
+                id="attachment"
+                name="attachment"
+                type="file"
+                className="block w-full rounded-lg border border-primary/10 bg-background px-3 py-2 text-xs text-foreground file:mr-3 file:rounded-md file:border-0 file:bg-primary/10 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-foreground"
+              />
             </div>
 
             <div>

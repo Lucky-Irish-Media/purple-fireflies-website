@@ -5,6 +5,13 @@ import { normalizeQuillLists } from "@/app/lib/html";
 
 export const dynamic = "force-dynamic";
 
+function formatFileSize(bytes: number | null): string | null {
+  if (!bytes || bytes <= 0) return null;
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export default async function NewsletterDetailPage({
   params,
 }: {
@@ -41,6 +48,24 @@ export default async function NewsletterDetailPage({
             className="prose max-w-none text-foreground"
             dangerouslySetInnerHTML={{ __html: normalizeQuillLists(newsletter.body || "") }}
           />
+          {newsletter.attachment_key && (
+            <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/10 bg-primary/5 px-4 py-3">
+              <div>
+                <p className="text-sm font-semibold text-foreground">Attachment</p>
+                <p className="text-xs text-text-secondary">
+                  {newsletter.attachment_name || "Download file"}
+                  {formatFileSize(newsletter.attachment_size) ? ` (${formatFileSize(newsletter.attachment_size)})` : ""}
+                </p>
+              </div>
+              <a
+                href={`/newsletter-images/${newsletter.attachment_key.split("/").map(encodeURIComponent).join("/")}`}
+                download={newsletter.attachment_name || undefined}
+                className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition-all hover:bg-primary-dark"
+              >
+                Download
+              </a>
+            </div>
+          )}
           <div className="mt-8">
             <Link href="/news" className="text-primary hover:underline">
               ← Back to News & Updates

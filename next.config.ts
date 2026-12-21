@@ -46,12 +46,13 @@ const csp = [
 
 const nextConfig: NextConfig = {
   experimental: {
-    // Newsletter image and pet photo uploads go through server actions. The
-    // browser resizes pet photos to well under a megabyte, but the action
-    // accepts up to 8 MB, so the 1 MB default would reject a valid file
-    // before the action ever ran.
+    // Newsletter image/attachment and pet photo uploads go through server
+    // actions. The browser resizes pet photos to well under a megabyte, but
+    // newsletter actions accept images up to 10 MB and attachments up to
+    // 10 MB alongside the newsletter body, so the 1 MB default would reject a
+    // valid submission before the action ever ran.
     serverActions: {
-      bodySizeLimit: "10mb",
+      bodySizeLimit: "25mb",
     },
   },
   turbopack: {
