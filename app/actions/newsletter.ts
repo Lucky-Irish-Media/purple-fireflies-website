@@ -482,22 +482,41 @@ export async function sendNewsletterAction(
 }
 
 export async function sendTestNewsletterAction(
-  id: number,
-  toEmail: string,
-  body?: string,
+  formData: FormData,
 ): Promise<{ success: boolean; message: string }> {
   try {
     const session = await verifySession();
     if (session.role !== "admin" && session.role !== "content_editor") {
       return { success: false, message: "Unauthorized." };
     }
+    const id = Number(formData.get("id"));
+    const toEmail = toField(formData.get("toEmail")).trim();
+    const body = toField(formData.get("body"));
+    if (!id) return { success: false, message: "Invalid newsletter ID." };
+    if (!toEmail) return { success: false, message: "Enter a test email address." };
+
     const newsletter = await getNewsletterById(id);
     if (!newsletter) return { success: false, message: "Newsletter not found." };
-    const attachment = await loadNewsletterAttachment(newsletter);
-    if (newsletter.attachment_key && !attachment) {
-      return { success: false, message: "Newsletter attachment is missing from storage." };
+
+    let attachment: EmailAttachment | null;
+    const attachmentFile = getFormFile(formData, "attachment");
+    if (attachmentFile) {
+      const attachmentError = validateAttachment(attachmentFile);
+      if (attachmentError) return { success: false, message: attachmentError };
+      attachment = {
+        filename: attachmentDisplayName(attachmentFile.name),
+        content: Buffer.from(await attachmentFile.arrayBuffer()).toString("base64"),
+      };
+    } else if (formData.get("remove_attachment") === "on") {
+      attachment = null;
+    } else {
+      attachment = await loadNewsletterAttachment(newsletter);
+      if (newsletter.attachment_key && !attachment) {
+        return { success: false, message: "Newsletter attachment is missing from storage." };
+      }
     }
-    const htmlBody = body && body.trim() !== "" ? normalizeQuillLists(body) : normalizeQuillLists(newsletter.body || "");
+
+    const htmlBody = body.trim() !== "" ? normalizeQuillLists(body) : normalizeQuillLists(newsletter.body || "");
     const fakeToken = crypto.randomUUID();
     await sendNewsletterIssue({
       to: toEmail,
