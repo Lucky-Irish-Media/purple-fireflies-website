@@ -280,6 +280,50 @@ export interface FrozenServiceWeek {
 
 export interface FrozenServiceWeekWithCount extends FrozenServiceWeek {
   plates_requested: number;
+  partner_plates: number;
+}
+
+export interface PartnerLocation {
+  id: number;
+  name: string;
+  address1: string;
+  address2: string | null;
+  city: string;
+  state: string;
+  zip_code: string;
+  contact_name: string | null;
+  contact_phone: string | null;
+  contact_email: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PartnerDropoff {
+  id: number;
+  partner_location_id: number;
+  frozen_week_id: number;
+  dropoff_date: string;
+  plate_quantity: number;
+  comments: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PartnerDropoffWithDetails extends PartnerDropoff {
+  location_name: string;
+  location_address1: string;
+  location_address2: string | null;
+  location_city: string;
+  location_state: string;
+  location_zip_code: string;
+  location_contact_name: string | null;
+  location_contact_phone: string | null;
+  location_contact_email: string | null;
+  location_notes: string | null;
+  week_label: string;
+  week_start: string;
+  week_capacity: number;
 }
 
 export interface FrozenMealRequest {

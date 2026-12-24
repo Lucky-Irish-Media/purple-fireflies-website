@@ -578,6 +578,13 @@ export default function FrozenMealsTable({
       },
     }),
     weekColumnHelper.display({
+      id: "partner",
+      header: "Partner",
+      cell: (info) => (
+        <span className="text-text-secondary text-sm">{info.row.original.partner_plates}</span>
+      ),
+    }),
+    weekColumnHelper.display({
       id: "status",
       header: "Status",
       cell: (info) => getDeliveryDateStatusBadge(info.row.original.is_open !== 1),

@@ -183,6 +183,7 @@ const mtCols = [
   }),
   mtch.accessor("regular_count", { header: "Regular", enableSorting: true }),
   mtch.accessor("vegan_count", { header: "Vegan", enableSorting: true }),
+  mtch.accessor("partner_count", { header: "Partner", enableSorting: true }),
   mtch.accessor("total_count", { header: "Total", enableSorting: true }),
 ];
 
@@ -235,6 +236,7 @@ const mtotCols = [
   mtotch.accessor("month", { header: "Month", enableSorting: true }),
   mtotch.accessor("regular_count", { header: "Regular", enableSorting: true }),
   mtotch.accessor("vegan_count", { header: "Vegan", enableSorting: true }),
+  mtotch.accessor("partner_count", { header: "Partner", enableSorting: true }),
   mtotch.accessor("total_meals", { header: "Total Meals", enableSorting: true }),
 ];
 
@@ -381,7 +383,7 @@ export default function ReportsTabs({
           <div>
             <h2 className="text-xl font-bold text-foreground">Meal Type Breakdown</h2>
             <p className="text-sm text-text-secondary mt-1">
-              Regular vs vegan meal counts by delivery date.
+              Regular vs vegan meal counts plus partner drop-off plates by date.
             </p>
           </div>
           {mealTypeBreakdown.length > 0 ? (
@@ -477,7 +479,7 @@ export default function ReportsTabs({
           <div>
             <h2 className="text-xl font-bold text-foreground">Monthly Meal Totals</h2>
             <p className="text-sm text-text-secondary mt-1">
-              Total meals delivered per month, broken down by meal type.
+              Total meals delivered per month, broken down by meal type, including partner drop-off plates.
             </p>
           </div>
           {monthlyMealTotals.length > 0 ? (
