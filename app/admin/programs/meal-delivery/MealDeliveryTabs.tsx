@@ -10,6 +10,8 @@ import type {
   FrozenServiceWeekWithCount,
   FrozenMealRequestWithDetails,
   BlackoutDeliveryDate,
+  PartnerLocation,
+  PartnerDropoffWithDetails,
 } from "@/app/lib/definitions";
 import type { AlwaysAvailableDriverOption } from "@/app/lib/always-available-drivers";
 import MealSignupsTable from "../../MealSignupsTable";
@@ -19,8 +21,9 @@ import DeliverySignupsTable from "../../DeliverySignupsTable";
 import FrozenMealsTable from "../../FrozenMealsTable";
 import { DeliveryDaysTable, type DeliveryDayOverview } from "./DeliveryDaysTable";
 import ChangeHistoryTable from "./ChangeHistoryTable";
+import PartnerDropOffsTable from "./PartnerDropOffsTable";
 
-type TabKey = "signups" | "volunteers" | "delivery-signups" | "waitlist" | "frozen-meals" | "delivery-days" | "change-history";
+type TabKey = "signups" | "volunteers" | "delivery-signups" | "waitlist" | "frozen-meals" | "partner-drop-offs" | "delivery-days" | "change-history";
 
 interface Tab {
   key: TabKey;
@@ -33,6 +36,7 @@ const tabs: Tab[] = [
   { key: "delivery-signups", label: "Delivery Signups" },
   { key: "waitlist", label: "Waitlist" },
   { key: "frozen-meals", label: "Frozen Meals" },
+  { key: "partner-drop-offs", label: "Partner Drop-offs" },
   { key: "delivery-days", label: "Delivery Days" },
   { key: "change-history", label: "Info Changes" },
 ];
@@ -48,6 +52,8 @@ interface Props {
   frozenWeeks: FrozenServiceWeekWithCount[];
   frozenRequests: FrozenMealRequestWithDetails[];
   blackoutDates: BlackoutDeliveryDate[];
+  partnerLocations: PartnerLocation[];
+  partnerDropoffs: PartnerDropoffWithDetails[];
 }
 
 export default function MealDeliveryTabs({
@@ -61,6 +67,8 @@ export default function MealDeliveryTabs({
   frozenWeeks,
   frozenRequests,
   blackoutDates,
+  partnerLocations,
+  partnerDropoffs,
 }: Props) {
   const [activeTab, setActiveTab] = useState<TabKey>("signups");
 
@@ -109,6 +117,16 @@ export default function MealDeliveryTabs({
       {activeTab === "frozen-meals" && (
         <section>
           <FrozenMealsTable initialWeeks={frozenWeeks} initialRequests={frozenRequests} />
+        </section>
+      )}
+
+      {activeTab === "partner-drop-offs" && (
+        <section>
+          <PartnerDropOffsTable
+            initialLocations={partnerLocations}
+            initialDropoffs={partnerDropoffs}
+            weeks={frozenWeeks}
+          />
         </section>
       )}
 

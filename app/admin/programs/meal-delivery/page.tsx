@@ -11,6 +11,8 @@ import {
   getFrozenServiceWeeks,
   getFrozenMealRequests,
   getBlackoutDeliveryDates,
+  getPartnerLocations,
+  getPartnerDropoffs,
 } from "@/app/lib/db";
 import { getDeliveryDay } from "@/app/lib/delivery-day";
 import type { DeliveryDayOverview } from "./DeliveryDaysTable";
@@ -44,6 +46,8 @@ export default async function AdminMealDeliveryPage() {
     frozenWeeks,
     frozenRequests,
     blackoutDates,
+    partnerLocations,
+    partnerDropoffs,
   ] = await Promise.all([
     getMealSignupsWithAssignments(),
     getDriverVolunteers(),
@@ -56,6 +60,8 @@ export default async function AdminMealDeliveryPage() {
     getFrozenServiceWeeks(),
     getFrozenMealRequests(),
     getBlackoutDeliveryDates(),
+    getPartnerLocations(),
+    getPartnerDropoffs(),
   ]);
 
   const blackoutMap = new Map(blackoutDates.map((b) => [b.delivery_date, b.reason]));
@@ -83,6 +89,8 @@ export default async function AdminMealDeliveryPage() {
         frozenWeeks={frozenWeeks}
         frozenRequests={frozenRequests}
         blackoutDates={blackoutDates}
+        partnerLocations={partnerLocations}
+        partnerDropoffs={partnerDropoffs}
       />
     </div>
   );

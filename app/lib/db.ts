@@ -46,6 +46,9 @@ import type {
   MealKind,
   FrozenServiceWeek,
   FrozenServiceWeekWithCount,
+  PartnerLocation,
+  PartnerDropoff,
+  PartnerDropoffWithDetails,
   FrozenMealRequest,
   FrozenMealRequestWithDetails,
   FrozenMealRequestStatus,
@@ -1236,7 +1239,16 @@ const FROZEN_WEEK_SELECT = `fw.id, fw.label, fw.week_start, fw.capacity, fw.is_o
     SELECT SUM(fr.plate_quantity)
     FROM frozen_meal_requests fr
     WHERE fr.week_id = fw.id AND fr.status != 'cancelled'
-  ), 0) AS plates_requested`;
+  ), 0) + COALESCE((
+    SELECT SUM(pd.plate_quantity)
+    FROM partner_dropoffs pd
+    WHERE pd.frozen_week_id = fw.id
+  ), 0) AS plates_requested,
+  COALESCE((
+    SELECT SUM(pd.plate_quantity)
+    FROM partner_dropoffs pd
+    WHERE pd.frozen_week_id = fw.id
+  ), 0) AS partner_plates`;
 
 function withFrozenWeekLabel<T extends { week_start: string }>(row: T): T {
   return { ...row, label: formatFrozenWeekLabel(row.week_start) };
@@ -1305,18 +1317,25 @@ export async function updateFrozenServiceWeek(
   return { ...result, label };
 }
 
-export async function deleteFrozenServiceWeek(id: number): Promise<{ deleted: boolean; requestCount: number }> {
+export async function deleteFrozenServiceWeek(
+  id: number
+): Promise<{ deleted: boolean; requestCount: number; partnerDropoffCount: number }> {
   const db = await getDB();
   const countRow = await db
     .prepare("SELECT COUNT(*) AS count FROM frozen_meal_requests WHERE week_id = ?")
     .bind(id)
     .first<{ count: number }>();
   const requestCount = countRow?.count ?? 0;
-  if (requestCount > 0) {
-    return { deleted: false, requestCount };
+  const partnerCountRow = await db
+    .prepare("SELECT COUNT(*) AS count FROM partner_dropoffs WHERE frozen_week_id = ?")
+    .bind(id)
+    .first<{ count: number }>();
+  const partnerDropoffCount = partnerCountRow?.count ?? 0;
+  if (requestCount > 0 || partnerDropoffCount > 0) {
+    return { deleted: false, requestCount, partnerDropoffCount };
   }
   await db.prepare("DELETE FROM frozen_service_weeks WHERE id = ?").bind(id).run();
-  return { deleted: true, requestCount: 0 };
+  return { deleted: true, requestCount: 0, partnerDropoffCount: 0 };
 }
 
 // ---- Frozen meal requests ----
@@ -1401,8 +1420,17 @@ export async function getActiveFrozenRequestForParticipantWeek(
 export async function countFrozenPlatesForWeek(weekId: number): Promise<number> {
   const db = await getDB();
   const result = await db
-    .prepare("SELECT COALESCE(SUM(plate_quantity), 0) AS total FROM frozen_meal_requests WHERE week_id = ? AND status != 'cancelled'")
-    .bind(weekId)
+    .prepare(
+      `SELECT
+         COALESCE((
+           SELECT SUM(plate_quantity) FROM frozen_meal_requests
+           WHERE week_id = ? AND status != 'cancelled'
+         ), 0) + COALESCE((
+           SELECT SUM(plate_quantity) FROM partner_dropoffs
+           WHERE frozen_week_id = ?
+         ), 0) AS total`
+    )
+    .bind(weekId, weekId)
     .first<{ total: number }>();
   return result?.total ?? 0;
 }
@@ -1509,6 +1537,317 @@ export async function cancelFrozenMealRequest(id: number): Promise<FrozenMealReq
     .first<FrozenMealRequest>();
   if (!updated) throw new Error("Failed to cancel frozen meal request");
   return updated;
+}
+
+// ---- Partner drop-off locations ----
+
+export async function getPartnerLocations(): Promise<PartnerLocation[]> {
+  const db = await getDB();
+  const result = await db
+    .prepare("SELECT * FROM partner_locations ORDER BY name ASC, id ASC")
+    .all<PartnerLocation>();
+  return result.results || [];
+}
+
+export async function getPartnerLocationById(id: number): Promise<PartnerLocation | null> {
+  const db = await getDB();
+  const result = await db
+    .prepare("SELECT * FROM partner_locations WHERE id = ?")
+    .bind(id)
+    .first<PartnerLocation>();
+  return result || null;
+}
+
+export async function createPartnerLocation(data: {
+  name: string;
+  address1: string;
+  address2?: string;
+  city: string;
+  state: string;
+  zipCode: string;
+  contactName?: string;
+  contactPhone?: string;
+  contactEmail?: string;
+  notes?: string;
+}): Promise<PartnerLocation> {
+  const db = await getDB();
+  const result = await db
+    .prepare(
+      `INSERT INTO partner_locations
+        (name, address1, address2, city, state, zip_code, contact_name, contact_phone, contact_email, notes, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+       RETURNING *`
+    )
+    .bind(
+      data.name.trim(),
+      data.address1.trim(),
+      data.address2?.trim() || null,
+      data.city.trim(),
+      data.state.trim(),
+      data.zipCode.trim(),
+      data.contactName?.trim() || null,
+      data.contactPhone?.trim() || null,
+      data.contactEmail?.trim() || null,
+      data.notes?.trim() || null
+    )
+    .first<PartnerLocation>();
+  if (!result) throw new Error("Failed to create partner location");
+  return result;
+}
+
+export async function updatePartnerLocation(
+  id: number,
+  data: {
+    name: string;
+    address1: string;
+    address2?: string;
+    city: string;
+    state: string;
+    zipCode: string;
+    contactName?: string;
+    contactPhone?: string;
+    contactEmail?: string;
+    notes?: string;
+  }
+): Promise<PartnerLocation> {
+  const db = await getDB();
+  const result = await db
+    .prepare(
+      `UPDATE partner_locations
+       SET name = ?, address1 = ?, address2 = ?, city = ?, state = ?, zip_code = ?,
+           contact_name = ?, contact_phone = ?, contact_email = ?, notes = ?, updated_at = datetime('now')
+       WHERE id = ?
+       RETURNING *`
+    )
+    .bind(
+      data.name.trim(),
+      data.address1.trim(),
+      data.address2?.trim() || null,
+      data.city.trim(),
+      data.state.trim(),
+      data.zipCode.trim(),
+      data.contactName?.trim() || null,
+      data.contactPhone?.trim() || null,
+      data.contactEmail?.trim() || null,
+      data.notes?.trim() || null,
+      id
+    )
+    .first<PartnerLocation>();
+  if (!result) throw new Error("Partner location not found");
+  return result;
+}
+
+export async function deletePartnerLocation(
+  id: number
+): Promise<{ deleted: boolean; dropoffCount: number }> {
+  const db = await getDB();
+  const countRow = await db
+    .prepare("SELECT COUNT(*) AS count FROM partner_dropoffs WHERE partner_location_id = ?")
+    .bind(id)
+    .first<{ count: number }>();
+  const dropoffCount = countRow?.count ?? 0;
+  if (dropoffCount > 0) {
+    return { deleted: false, dropoffCount };
+  }
+  await db.prepare("DELETE FROM partner_locations WHERE id = ?").bind(id).run();
+  return { deleted: true, dropoffCount: 0 };
+}
+
+// ---- Partner meal drop-offs ----
+
+function parseIsoDate(dateStr: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+  const date = new Date(dateStr + "T00:00:00Z");
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toISOString().slice(0, 10) === dateStr ? date : null;
+}
+
+function assertDropoffDateInWeek(dropoffDate: string, weekStart: string): Date {
+  const date = parseIsoDate(dropoffDate);
+  if (!date) throw new Error("Please enter a valid drop-off date");
+  const start = parseIsoDate(weekStart);
+  if (!start) throw new Error("Frozen service week has an invalid start date");
+  const end = new Date(start);
+  end.setUTCDate(start.getUTCDate() + 6);
+  if (date < start || date > end) {
+    throw new Error("Drop-off date must fall within the selected frozen week");
+  }
+  return date;
+}
+
+const PARTNER_DROPOFF_SELECT = `pd.id, pd.partner_location_id, pd.frozen_week_id, pd.dropoff_date, pd.plate_quantity, pd.comments, pd.created_at, pd.updated_at,
+  pl.name as location_name, pl.address1 as location_address1, pl.address2 as location_address2,
+  pl.city as location_city, pl.state as location_state, pl.zip_code as location_zip_code,
+  pl.contact_name as location_contact_name, pl.contact_phone as location_contact_phone,
+  pl.contact_email as location_contact_email, pl.notes as location_notes,
+  fw.label as week_label, fw.week_start as week_start, fw.capacity as week_capacity`;
+
+function withPartnerDropoffWeekLabel(row: PartnerDropoffWithDetails): PartnerDropoffWithDetails {
+  return { ...row, week_label: formatFrozenWeekLabel(row.week_start) };
+}
+
+export async function getPartnerDropoffs(): Promise<PartnerDropoffWithDetails[]> {
+  const db = await getDB();
+  const result = await db
+    .prepare(
+      `SELECT ${PARTNER_DROPOFF_SELECT}
+       FROM partner_dropoffs pd
+       JOIN partner_locations pl ON pd.partner_location_id = pl.id
+       JOIN frozen_service_weeks fw ON pd.frozen_week_id = fw.id
+       ORDER BY pd.dropoff_date DESC, pd.id DESC`
+    )
+    .all<PartnerDropoffWithDetails>();
+  return (result.results || []).map(withPartnerDropoffWeekLabel);
+}
+
+export async function getPartnerDropoffById(id: number): Promise<PartnerDropoffWithDetails | null> {
+  const db = await getDB();
+  const result = await db
+    .prepare(
+      `SELECT ${PARTNER_DROPOFF_SELECT}
+       FROM partner_dropoffs pd
+       JOIN partner_locations pl ON pd.partner_location_id = pl.id
+       JOIN frozen_service_weeks fw ON pd.frozen_week_id = fw.id
+       WHERE pd.id = ?`
+    )
+    .bind(id)
+    .first<PartnerDropoffWithDetails>();
+  return result ? withPartnerDropoffWeekLabel(result) : null;
+}
+
+export async function getPartnerDropoffForLocationWeek(
+  locationId: number,
+  weekId: number,
+  excludeId?: number
+): Promise<PartnerDropoff | null> {
+  const db = await getDB();
+  const result = await db
+    .prepare(
+      `SELECT * FROM partner_dropoffs
+       WHERE partner_location_id = ? AND frozen_week_id = ? AND id != ?
+       LIMIT 1`
+    )
+    .bind(locationId, weekId, excludeId ?? 0)
+    .first<PartnerDropoff>();
+  return result || null;
+}
+
+export async function countPartnerPlatesForWeek(weekId: number): Promise<number> {
+  const db = await getDB();
+  const result = await db
+    .prepare("SELECT COALESCE(SUM(plate_quantity), 0) AS total FROM partner_dropoffs WHERE frozen_week_id = ?")
+    .bind(weekId)
+    .first<{ total: number }>();
+  return result?.total ?? 0;
+}
+
+export async function createPartnerDropoff(data: {
+  partnerLocationId: number;
+  frozenWeekId: number;
+  dropoffDate: string;
+  plateQuantity: number;
+  comments?: string;
+}): Promise<PartnerDropoff> {
+  const db = await getDB();
+  const week = await getFrozenServiceWeekById(data.frozenWeekId);
+  if (!week) throw new Error("Frozen service week not found");
+  assertDropoffDateInWeek(data.dropoffDate, week.week_start);
+  const existing = await getPartnerDropoffForLocationWeek(data.partnerLocationId, data.frozenWeekId);
+  if (existing) {
+    throw new Error("This partner location already has a drop-off for the selected frozen week");
+  }
+  const result = await db
+    .prepare(
+      `INSERT INTO partner_dropoffs
+        (partner_location_id, frozen_week_id, dropoff_date, plate_quantity, comments, updated_at)
+       VALUES (?, ?, ?, ?, ?, datetime('now'))
+       RETURNING *`
+    )
+    .bind(
+      data.partnerLocationId,
+      data.frozenWeekId,
+      data.dropoffDate,
+      data.plateQuantity,
+      data.comments?.trim() || null
+    )
+    .first<PartnerDropoff>();
+  if (!result) throw new Error("Failed to create partner drop-off");
+  return result;
+}
+
+export async function updatePartnerDropoff(
+  id: number,
+  data: {
+    partnerLocationId: number;
+    frozenWeekId: number;
+    dropoffDate: string;
+    plateQuantity: number;
+    comments?: string;
+  }
+): Promise<PartnerDropoff> {
+  const db = await getDB();
+  const week = await getFrozenServiceWeekById(data.frozenWeekId);
+  if (!week) throw new Error("Frozen service week not found");
+  assertDropoffDateInWeek(data.dropoffDate, week.week_start);
+  const existing = await getPartnerDropoffForLocationWeek(
+    data.partnerLocationId,
+    data.frozenWeekId,
+    id
+  );
+  if (existing) {
+    throw new Error("This partner location already has a drop-off for the selected frozen week");
+  }
+  const result = await db
+    .prepare(
+      `UPDATE partner_dropoffs
+       SET partner_location_id = ?, frozen_week_id = ?, dropoff_date = ?, plate_quantity = ?, comments = ?, updated_at = datetime('now')
+       WHERE id = ?
+       RETURNING *`
+    )
+    .bind(
+      data.partnerLocationId,
+      data.frozenWeekId,
+      data.dropoffDate,
+      data.plateQuantity,
+      data.comments?.trim() || null,
+      id
+    )
+    .first<PartnerDropoff>();
+  if (!result) throw new Error("Partner drop-off not found");
+  return result;
+}
+
+export async function deletePartnerDropoff(id: number): Promise<void> {
+  const db = await getDB();
+  await db.prepare("DELETE FROM partner_dropoffs WHERE id = ?").bind(id).run();
+}
+
+export async function duplicatePartnerDropoff(
+  id: number,
+  targetWeekId: number
+): Promise<PartnerDropoff> {
+  const db = await getDB();
+  const source = await db
+    .prepare("SELECT * FROM partner_dropoffs WHERE id = ?")
+    .bind(id)
+    .first<PartnerDropoff>();
+  if (!source) throw new Error("Partner drop-off not found");
+  const targetWeek = await getFrozenServiceWeekById(targetWeekId);
+  if (!targetWeek) throw new Error("Target frozen service week not found");
+  const sourceDate = parseIsoDate(source.dropoff_date);
+  if (!sourceDate) throw new Error("Source drop-off has an invalid date");
+  const targetStart = parseIsoDate(targetWeek.week_start);
+  if (!targetStart) throw new Error("Target frozen service week has an invalid start date");
+  const offset = (sourceDate.getUTCDay() + 6) % 7;
+  const targetDate = new Date(targetStart);
+  targetDate.setUTCDate(targetStart.getUTCDate() + offset);
+  return createPartnerDropoff({
+    partnerLocationId: source.partner_location_id,
+    frozenWeekId: targetWeekId,
+    dropoffDate: targetDate.toISOString().slice(0, 10),
+    plateQuantity: source.plate_quantity,
+    comments: source.comments || undefined,
+  });
 }
 
 export async function addToWaitlist(data: {

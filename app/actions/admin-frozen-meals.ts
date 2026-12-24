@@ -140,9 +140,16 @@ export async function deleteFrozenWeekAction(
     }
     const result = await deleteFrozenServiceWeek(weekId);
     if (!result.deleted) {
+      const blockers: string[] = [];
+      if (result.requestCount > 0) {
+        blockers.push(`${result.requestCount} frozen meal request${result.requestCount === 1 ? "" : "s"}`);
+      }
+      if (result.partnerDropoffCount > 0) {
+        blockers.push(`${result.partnerDropoffCount} partner drop-off${result.partnerDropoffCount === 1 ? "" : "s"}`);
+      }
       return {
         success: false,
-        message: `Cannot delete ${week.label} because it has ${result.requestCount} frozen meal request${result.requestCount === 1 ? "" : "s"}. Close the week instead.`,
+        message: `Cannot delete ${week.label} because it has ${blockers.join(" and ")}. Close the week instead.`,
       };
     }
     revalidatePath("/admin/programs/meal-delivery");
