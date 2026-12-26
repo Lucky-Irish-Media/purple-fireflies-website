@@ -4,8 +4,19 @@ import { getDonationRequests } from "@/app/lib/db";
 import { getPledgedTotalByRequest } from "@/app/lib/db";
 import type { DonationRequestWithTotals } from "@/app/lib/definitions";
 import DonationPledgeForm from "@/components/DonationPledgeForm";
+import ProgramEndedNotice from "@/components/ProgramEndedNotice";
+import { getProgramStatus } from "@/app/lib/programs";
 
 export default async function DonatePage() {
+  if ((await getProgramStatus("winter-food-drive")) === "archived") {
+    return (
+      <div className="max-w-3xl mx-auto p-6 space-y-6">
+        <h1 className="text-2xl font-bold text-foreground">Winter Food Drive - Donate</h1>
+        <ProgramEndedNotice />
+      </div>
+    );
+  }
+
   const requests = await getDonationRequests();
 
   const withTotals: DonationRequestWithTotals[] = await Promise.all(

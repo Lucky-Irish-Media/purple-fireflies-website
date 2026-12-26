@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import AnimalProgress from "@/components/AnimalProgress";
 import GivebutterWidget from "@/components/GivebutterWidget";
 import { getAnimalBySlug, getAnimalExpenses } from "@/app/lib/db";
+import { getProgramWithStatus } from "@/app/lib/programs";
 import {
   getCommunityPetsConfig,
   getTaxStatusCopy,
@@ -188,6 +189,7 @@ interface SponsorBlockProps {
   /** Givebutter Widgets account ID; empty until the org's ID is configured. */
   widgetAccountId: string;
   donationsEnabled: boolean;
+  programActive: boolean;
   taxCopy: string;
 }
 
@@ -204,12 +206,31 @@ function SponsorBlock({
   campaignUrl,
   widgetAccountId,
   donationsEnabled,
+  programActive,
   taxCopy,
 }: SponsorBlockProps) {
   const cardStyle = {
     background: "rgba(124,58,237,0.06)",
     border: "1px solid rgba(124,58,237,0.12)",
   } as const;
+
+  if (!programActive) {
+    return (
+      <div className="rounded-xl p-6" style={cardStyle}>
+        <p className="text-lg font-bold text-foreground">
+          This program has ended
+        </p>
+        <p className="mt-2 text-sm leading-relaxed text-text-secondary">
+          The Sponsor a Pet Program is archived and is no longer accepting
+          applications or donations through this site. Existing sponsor records
+          remain available to program staff.
+        </p>
+        <p className="mt-4 text-xs leading-relaxed text-text-secondary">
+          {taxCopy}
+        </p>
+      </div>
+    );
+  }
 
   if (!donationsEnabled) {
     return (
@@ -350,10 +371,12 @@ export default async function CommunityPetPage({ params }: AnimalPageProps) {
     notFound();
   }
 
-  const [expenses, config] = await Promise.all([
+  const [expenses, config, program] = await Promise.all([
     getAnimalExpenses(animal.id),
     getCommunityPetsConfig(),
+    getProgramWithStatus("community-pets"),
   ]);
+  const isActive = program.status === "active";
 
   const spentCents = expenses.reduce(
     (total, expense) => total + expense.amount_cents,
@@ -562,6 +585,7 @@ export default async function CommunityPetPage({ params }: AnimalPageProps) {
               campaignUrl={animal.gb_campaign_url}
               widgetAccountId={config.givebutterAccountId}
               donationsEnabled={config.donationsEnabled}
+              programActive={isActive}
               taxCopy={taxCopy}
             />
 

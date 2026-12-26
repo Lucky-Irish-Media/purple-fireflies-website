@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getProgramStatus } from "@/app/lib/programs";
 
 export const metadata = {
   title: "Legal Observers Program | Purple Fireflies",
@@ -22,7 +23,9 @@ const cards = [
   },
 ];
 
-export default function LegalObserversPage() {
+export default async function LegalObserversPage() {
+  const isActive = (await getProgramStatus("legal-observers")) === "active";
+
   return (
     <div className="flex flex-col flex-1 font-sans">
       {/* Hero */}
@@ -141,36 +144,40 @@ export default function LegalObserversPage() {
           </div>
 
           {/* CTA cards */}
-          <h2 className="text-2xl font-bold text-foreground mb-6">Get Involved</h2>
-          <div className="grid gap-6 sm:grid-cols-2">
-            {cards.map((c) => (
-              <div
-                key={c.title}
-                className="rounded-xl p-6 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-md"
-                style={{
-                  background: "#fff",
-                  border: "1px solid rgba(124,58,237,0.12)",
-                  boxShadow: "0 1px 4px rgba(0,0,0,0.06)",
-                }}
-              >
-                <div
-                  className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl text-xl"
-                  style={{ background: "rgba(124,58,237,0.08)" }}
-                >
-                  {c.icon}
-                </div>
-                <h3 className="text-lg font-bold text-foreground mb-2">{c.title}</h3>
-                <p className="text-sm text-text-secondary leading-relaxed flex-1">{c.desc}</p>
-                <Link
-                  href={c.href}
-                  className="mt-5 inline-flex items-center gap-1 text-sm font-semibold transition-colors"
-                  style={{ color: "#7C3AED" }}
-                >
-                  {c.cta} →
-                </Link>
+          {isActive && (
+            <>
+              <h2 className="text-2xl font-bold text-foreground mb-6">Get Involved</h2>
+              <div className="grid gap-6 sm:grid-cols-2">
+                {cards.map((c) => (
+                  <div
+                    key={c.title}
+                    className="rounded-xl p-6 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-md"
+                    style={{
+                      background: "#fff",
+                      border: "1px solid rgba(124,58,237,0.12)",
+                      boxShadow: "0 1px 4px rgba(0,0,0,0.06)",
+                    }}
+                  >
+                    <div
+                      className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl text-xl"
+                      style={{ background: "rgba(124,58,237,0.08)" }}
+                    >
+                      {c.icon}
+                    </div>
+                    <h3 className="text-lg font-bold text-foreground mb-2">{c.title}</h3>
+                    <p className="text-sm text-text-secondary leading-relaxed flex-1">{c.desc}</p>
+                    <Link
+                      href={c.href}
+                      className="mt-5 inline-flex items-center gap-1 text-sm font-semibold transition-colors"
+                      style={{ color: "#7C3AED" }}
+                    >
+                      {c.cta} →
+                    </Link>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            </>
+          )}
         </div>
       </section>
     </div>

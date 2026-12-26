@@ -3,28 +3,115 @@
 import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
+import type { ProgramNavItem } from "@/app/lib/programs";
+import {
+  ADMIN_DESKTOP_LINKS,
+  ADMIN_MOBILE_SECTIONS,
+  filterAdminLinksForRole,
+  splitPrograms,
+} from "./nav-utils";
 
-const navLinks = [
-  { href: "/admin", label: "Dashboard", section: false },
-  { type: "heading", label: "Programs" },
-  { href: "/admin/programs/meal-delivery", label: "Meal Delivery", section: true },
-  { href: "/admin/programs/legal-observers", label: "Legal Observers", section: true },
-  { href: "/admin/programs/community-pets", label: "Community Pets", section: true },
-  { href: "/admin/programs/winter-food-drive", label: "Winter Food Drive", section: true },
-  { type: "heading", label: "Community" },
-  { href: "/admin/events", label: "Events", section: true },
-  { href: "/admin/news", label: "News", section: true },
-  { href: "/admin/newsletters", label: "Newsletters", section: true },
-  { href: "/admin/volunteer-interests", label: "Volunteer Interests", section: true },
-  { type: "heading", label: "Reports" },
-  { href: "/admin/reports", label: "Meal Delivery Reports", section: true },
-  { type: "heading", label: "Administration" },
-  { href: "/admin/users", label: "Users", section: true },
-];
-
-export function MobileSidebar({ role }: { role?: string }) {
+export function MobileSidebar({
+  role,
+  programs,
+  showAllPrograms,
+}: {
+  role?: string;
+  programs: ProgramNavItem[];
+  showAllPrograms: boolean;
+}) {
   const [open, setOpen] = useState(false);
+  const [programsOpen, setProgramsOpen] = useState(true);
   const pathname = usePathname();
+  const isRestricted = Boolean(role && role !== "admin");
+  const visibleLinks = filterAdminLinksForRole(ADMIN_DESKTOP_LINKS, role);
+  const { active: activePrograms, archived: archivedPrograms } = splitPrograms(programs);
+  const showPrograms = showAllPrograms || programs.length > 0;
+
+  function renderProgramGroup() {
+    if (!showPrograms) return null;
+    const itemClass = (href: string, exact = false) => {
+      const isActive = exact
+        ? pathname === href
+        : pathname === href || pathname.startsWith(href + "/");
+      return `block rounded-lg px-3 py-2 text-sm transition-colors ${
+        isActive
+          ? "bg-primary text-white font-semibold"
+          : "font-medium text-foreground hover:bg-primary/10"
+      }`;
+    };
+    return (
+      <div>
+        <button
+          type="button"
+          onClick={() => setProgramsOpen((open) => !open)}
+          aria-expanded={programsOpen}
+          className="mt-4 mb-1 flex w-full items-center justify-between px-3 text-xs font-semibold uppercase tracking-wider text-text-secondary"
+        >
+          <span>Programs</span>
+          <svg
+            className={`h-3.5 w-3.5 transition-transform ${programsOpen ? "rotate-180" : ""}`}
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2}
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
+        {programsOpen && (
+          <div className="space-y-1 border-l border-primary/10 pl-2">
+            {showAllPrograms && (
+              <Link
+                href="/admin/programs"
+                onClick={() => setOpen(false)}
+                className={itemClass("/admin/programs", true)}
+              >
+                All Programs
+              </Link>
+            )}
+            {activePrograms.length > 0 && (
+              <>
+                <div className="px-3 pt-1 text-[10px] font-semibold uppercase tracking-wider text-text-secondary">
+                  Active
+                </div>
+                {activePrograms.map((program) => (
+                  <Link
+                    key={program.slug}
+                    href={program.href}
+                    onClick={() => setOpen(false)}
+                    className={itemClass(program.href)}
+                  >
+                    {program.label}
+                  </Link>
+                ))}
+              </>
+            )}
+            {archivedPrograms.length > 0 && (
+              <>
+                <div className="mt-2 px-3 pt-1 text-[10px] font-semibold uppercase tracking-wider text-text-secondary">
+                  Archived
+                </div>
+                {archivedPrograms.map((program) => (
+                  <Link
+                    key={program.slug}
+                    href={program.href}
+                    onClick={() => setOpen(false)}
+                    className={`${itemClass(program.href)} text-text-secondary`}
+                  >
+                    {program.label}
+                  </Link>
+                ))}
+              </>
+            )}
+            {activePrograms.length === 0 && archivedPrograms.length === 0 && (
+              <p className="px-3 py-2 text-sm text-text-secondary">No programs</p>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <>
@@ -46,7 +133,7 @@ export function MobileSidebar({ role }: { role?: string }) {
           <div className="absolute inset-0 bg-black/50" />
 
           <div
-            className="absolute left-0 top-0 bottom-0 w-64 bg-card border-r border-primary/10 shadow-xl p-4"
+            className="absolute left-0 top-0 bottom-0 w-64 bg-card border-r border-primary/10 shadow-xl p-4 overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-4">
@@ -63,42 +150,71 @@ export function MobileSidebar({ role }: { role?: string }) {
             </div>
 
             <nav className="flex flex-col gap-1">
-              {(role === "meal_coordinator"
-                ? navLinks.filter((l) => "href" in l && l.href === "/admin/programs/meal-delivery")
-                : role === "content_editor"
-                ? navLinks.filter((l) => "href" in l && (l.href === "/admin/events" || l.href === "/admin/news" || l.href === "/admin/newsletters"))
-                : role === "reports_viewer"
-                ? navLinks.filter((l) => "href" in l && l.href === "/admin/reports")
-                : role === "pet_coordinator"
-                ? navLinks.filter((l) => "href" in l && l.href === "/admin/programs/community-pets")
-                : role === "winter_meals_coordinator"
-                ? navLinks.filter((l) => "href" in l && l.href === "/admin/programs/winter-food-drive")
-                : navLinks
-              ).map((link) => {
-                if ("type" in link && link.type === "heading") {
-                  return (
-                    <span key={link.label} className="mt-4 mb-1 px-3 text-xs font-semibold uppercase tracking-wider text-text-secondary">
-                      {link.label}
-                    </span>
-                  );
-                }
-                const href = "href" in link ? (link.href ?? "") : "";
-                const isActive = pathname === href || (href !== "/admin" && pathname.startsWith(href + "/"));
-                return (
+              {isRestricted ? (
+                <>
+                  {renderProgramGroup()}
+                  {visibleLinks.map((link) => {
+                    const isActive =
+                      pathname === link.href ||
+                      (link.href !== "/admin" && pathname.startsWith(link.href + "/"));
+                    return (
+                      <Link
+                        key={link.href}
+                        href={link.href}
+                        onClick={() => setOpen(false)}
+                        className={`rounded-lg px-3 py-2 text-sm transition-colors ${
+                          isActive
+                            ? "bg-primary text-white font-semibold"
+                            : "font-medium text-foreground hover:bg-primary/10"
+                        }`}
+                      >
+                        {link.label}
+                      </Link>
+                    );
+                  })}
+                </>
+              ) : (
+                <>
                   <Link
-                    key={href}
-                    href={href}
+                    href="/admin"
                     onClick={() => setOpen(false)}
                     className={`rounded-lg px-3 py-2 text-sm transition-colors ${
-                      isActive
+                      pathname === "/admin"
                         ? "bg-primary text-white font-semibold"
                         : "font-medium text-foreground hover:bg-primary/10"
                     }`}
                   >
-                    {link.label}
+                    Dashboard
                   </Link>
-                );
-              })}
+                  {renderProgramGroup()}
+                  {ADMIN_MOBILE_SECTIONS.map((section) => (
+                    <div key={section.heading}>
+                      <span className="mt-4 mb-1 block px-3 text-xs font-semibold uppercase tracking-wider text-text-secondary">
+                        {section.heading}
+                      </span>
+                      {section.links.map((link) => {
+                        const isActive =
+                          pathname === link.href ||
+                          (link.href !== "/admin" && pathname.startsWith(link.href + "/"));
+                        return (
+                          <Link
+                            key={link.href}
+                            href={link.href}
+                            onClick={() => setOpen(false)}
+                            className={`block rounded-lg px-3 py-2 text-sm transition-colors ${
+                              isActive
+                                ? "bg-primary text-white font-semibold"
+                                : "font-medium text-foreground hover:bg-primary/10"
+                            }`}
+                          >
+                            {link.label}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  ))}
+                </>
+              )}
             </nav>
           </div>
         </div>

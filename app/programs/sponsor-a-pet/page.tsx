@@ -7,6 +7,7 @@ import {
 } from "@/app/lib/community-pets-config";
 import { formatCents } from "@/app/lib/currency";
 import type { AnimalWithPhotos } from "@/app/lib/definitions";
+import { getProgramWithStatus } from "@/app/lib/programs";
 
 export const dynamic = "force-dynamic";
 
@@ -121,10 +122,12 @@ function PetCard({ animal }: { animal: AnimalWithPhotos }) {
 }
 
 export default async function CommunityPetsPage() {
-  const [animals, config] = await Promise.all([
+  const [animals, config, program] = await Promise.all([
     getPublishedAnimals(),
     getCommunityPetsConfig(),
+    getProgramWithStatus("community-pets"),
   ]);
+  const isActive = program.status === "active";
 
   const expenseLists = await Promise.all(
     animals.map((animal) => getAnimalExpenses(animal.id)),
@@ -174,26 +177,28 @@ export default async function CommunityPetsPage() {
               >
                 Meet the pets
               </Link>
-              {config.donationsEnabled ? (
-                <>
-                  {hasGeneralFund ? (
-                    <Link
-                      href="#general-pet-fund"
-                      className="rounded-full px-7 py-3 text-sm font-semibold text-white transition-all duration-200 hover:bg-white/20"
-                      style={{ background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.3)" }}
-                    >
-                      Donate to the general pet fund
-                    </Link>
-                  ) : null}
-                </>
-              ) : (
-                <Link
-                  href="/contact"
-                  className="rounded-full px-7 py-3 text-sm font-semibold text-white transition-all duration-200 hover:bg-white/20"
-                  style={{ background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.3)" }}
-                >
-                  Ask about sponsoring
-                </Link>
+              {isActive && (
+                config.donationsEnabled ? (
+                  <>
+                    {hasGeneralFund ? (
+                      <Link
+                        href="#general-pet-fund"
+                        className="rounded-full px-7 py-3 text-sm font-semibold text-white transition-all duration-200 hover:bg-white/20"
+                        style={{ background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.3)" }}
+                      >
+                        Donate to the general pet fund
+                      </Link>
+                    ) : null}
+                  </>
+                ) : (
+                  <Link
+                    href="/contact"
+                    className="rounded-full px-7 py-3 text-sm font-semibold text-white transition-all duration-200 hover:bg-white/20"
+                    style={{ background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.3)" }}
+                  >
+                    Ask about sponsoring
+                  </Link>
+                )
               )}
             </div>
           </div>
@@ -284,31 +289,33 @@ export default async function CommunityPetsPage() {
       </section>
 
       {/* Have a pet in need */}
-      <section className="px-4 pb-20">
-        <div className="mx-auto max-w-5xl">
-          <div
-            className="rounded-xl p-8 text-center"
-            style={{ background: "#fff", border: "1px solid rgba(124,58,237,0.12)", boxShadow: "0 1px 4px rgba(0,0,0,0.06)" }}
-          >
-            <h2 className="text-xl font-bold text-foreground">
-              Have a pet in need?
-            </h2>
-            <p className="mx-auto mt-2 max-w-xl text-base leading-relaxed text-text-secondary">
-              Tell us about your pet and the cost. We will follow up with the
-              you, and nothing is published without your written consent.
-            </p>
-            <div className="mt-6">
-              <Link
-                href="/programs/sponsor-a-pet/apply"
-                className="inline-flex items-center gap-1 rounded-full px-6 py-3 text-sm font-bold text-white shadow-lg transition-all duration-200 hover:opacity-90"
-                style={{ background: "#7C3AED" }}
-              >
-                Apply for sponsorship →
-              </Link>
+      {isActive && (
+        <section className="px-4 pb-20">
+          <div className="mx-auto max-w-5xl">
+            <div
+              className="rounded-xl p-8 text-center"
+              style={{ background: "#fff", border: "1px solid rgba(124,58,237,0.12)", boxShadow: "0 1px 4px rgba(0,0,0,0.06)" }}
+            >
+              <h2 className="text-xl font-bold text-foreground">
+                Have a pet in need?
+              </h2>
+              <p className="mx-auto mt-2 max-w-xl text-base leading-relaxed text-text-secondary">
+                Tell us about your pet and the cost. We will follow up with the
+                you, and nothing is published without your written consent.
+              </p>
+              <div className="mt-6">
+                <Link
+                  href="/programs/sponsor-a-pet/apply"
+                  className="inline-flex items-center gap-1 rounded-full px-6 py-3 text-sm font-bold text-white shadow-lg transition-all duration-200 hover:opacity-90"
+                  style={{ background: "#7C3AED" }}
+                >
+                  Apply for sponsorship →
+                </Link>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* Transparency */}
       <section className="bg-white px-4 py-16">
@@ -404,7 +411,7 @@ export default async function CommunityPetsPage() {
       </section>
 
       {/* General pet fund, the option for donors who can't pick just one */} 
-      {hasGeneralFund ? (
+      {isActive && hasGeneralFund ? (
         <section
           id="general-pet-fund"
           className="scroll-mt-20 px-4 py-16"

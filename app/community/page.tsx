@@ -7,7 +7,13 @@ export const metadata = {
 };
 
 // Add a partner by appending one object: name, monogram, blurb, href.
-const partners = [
+const partners: {
+  name: string;
+  monogram: string;
+  blurb: string;
+  href: string;
+  internal?: boolean;
+}[] = [
   {
     name: "Athens County Food Info",
     monogram: "AC",
@@ -21,6 +27,14 @@ const partners = [
     blurb:
       "A 100% volunteer-run 501(c)(3) bridging the gap between food waste and food insecurity across Athens and Meigs counties, Ohio. They serve 400+ meals a week with free take-home meals in The Plains and delivery to Athens, The Plains, and Chauncey, all run entirely on donations with no paid staff or administrative fees.",
     href: "https://lovelightrecovery.com/",
+  },
+  {
+    name: "Springfield Neighbors",
+    monogram: "SN",
+    blurb:
+      "A community collaboration supporting Haitian families in Springfield who are afraid to leave their homes. Volunteers collect shelf-stable food, personal care items, and Walmart eGift cards in Athens and deliver them to aid groups in Springfield each week. Purple Fireflies hosts this information on our website so neighbors can find it and get involved.",
+    href: "/programs/springfield-neighbors",
+    internal: true,
   },
 ];
 
@@ -73,15 +87,25 @@ export default function CommunityPage() {
                 </div>
                 <h3 className="text-lg font-bold text-foreground mb-2">{p.name}</h3>
                 <p className="text-sm text-text-secondary leading-relaxed flex-1">{p.blurb}</p>
-                <a
-                  href={p.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-5 inline-flex items-center gap-1 text-sm font-semibold transition-colors"
-                  style={{ color: "#7C3AED" }}
-                >
-                  Visit {p.name} →
-                </a>
+                {p.internal ? (
+                  <Link
+                    href={p.href}
+                    className="mt-5 inline-flex items-center gap-1 text-sm font-semibold transition-colors"
+                    style={{ color: "#7C3AED" }}
+                  >
+                    Learn about {p.name} →
+                  </Link>
+                ) : (
+                  <a
+                    href={p.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-5 inline-flex items-center gap-1 text-sm font-semibold transition-colors"
+                    style={{ color: "#7C3AED" }}
+                  >
+                    Visit {p.name} →
+                  </a>
+                )}
               </div>
             ))}
           </div>
