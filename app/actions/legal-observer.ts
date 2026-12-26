@@ -3,6 +3,7 @@
 import { LegalObserverSignupSchema, LegalObserverRequestSchema, type LegalObserverSignupFormState, type LegalObserverRequestFormState, type LoRequestStatus } from "@/app/lib/definitions";
 import { createLegalObserverSignup, createLegalObserverRequest, updateLegalObserverRequest, getLegalObserverRequests } from "@/app/lib/db";
 import { checkRateLimit } from "@/app/lib/rate-limit";
+import { ARCHIVED_PROGRAM_MESSAGE, isProgramActive } from "@/app/lib/programs";
 
 function getErrorMessage(): string {
   return "An unexpected error occurred. Please try again.";
@@ -13,6 +14,10 @@ export async function submitLegalObserverSignup(
   formData: FormData
 ): Promise<LegalObserverSignupFormState> {
   try {
+    if (!(await isProgramActive("legal-observers"))) {
+      return { message: ARCHIVED_PROGRAM_MESSAGE };
+    }
+
     const { allowed } = await checkRateLimit("signup:legal-observer");
     if (!allowed) {
       return { message: "Too many signup attempts. Please try again in 15 minutes." };
@@ -54,6 +59,10 @@ export async function submitLegalObserverRequest(
   formData: FormData
 ): Promise<LegalObserverRequestFormState> {
   try {
+    if (!(await isProgramActive("legal-observers"))) {
+      return { message: ARCHIVED_PROGRAM_MESSAGE };
+    }
+
     const { allowed } = await checkRateLimit("request:legal-observer");
     if (!allowed) {
       return { message: "Too many request attempts. Please try again in 15 minutes." };

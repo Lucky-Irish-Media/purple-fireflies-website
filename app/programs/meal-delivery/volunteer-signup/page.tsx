@@ -1,6 +1,10 @@
 import { DriverVolunteerForm } from "@/components/DriverVolunteerForm";
+import ProgramEndedNotice from "@/components/ProgramEndedNotice";
+import { getProgramStatus } from "@/app/lib/programs";
 
-export default function VolunteerSignupPage() {
+export default async function VolunteerSignupPage() {
+  const isActive = (await getProgramStatus("meal-delivery")) === "active";
+
   return (
     <main className="mx-auto max-w-4xl px-6 py-12">
       <h1 className="mb-6 text-4xl font-bold">Volunteer to Deliver Meals</h1>
@@ -22,7 +26,7 @@ export default function VolunteerSignupPage() {
       </div>
 
       <div className="mt-10">
-        <DriverVolunteerForm />
+        {isActive ? <DriverVolunteerForm /> : <ProgramEndedNotice />}
       </div>
     </main>
   );

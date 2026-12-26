@@ -16,6 +16,7 @@ import {
   createFrozenMealRequest,
 } from "@/app/lib/db";
 import { sendMealSignupConfirmation } from "@/app/lib/email";
+import { ARCHIVED_PROGRAM_MESSAGE, isProgramActive } from "@/app/lib/programs";
 import { checkRateLimit } from "@/app/lib/rate-limit";
 import { isStandardDeliveryDay, getMealsCapForDate, isHolidayClosure } from "@/app/lib/delivery-day";
 
@@ -33,6 +34,10 @@ export async function submitMealSignup(
   formData: FormData
 ): Promise<MealSignupFormState> {
   try {
+    if (!(await isProgramActive("meal-delivery"))) {
+      return { message: ARCHIVED_PROGRAM_MESSAGE };
+    }
+
     const { allowed } = await checkRateLimit("signup:meal");
     if (!allowed) {
       return { message: "Too many signup attempts. Please try again in 15 minutes." };

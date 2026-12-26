@@ -4,12 +4,17 @@ import { revalidatePath } from "next/cache";
 import { ChristmasDinnerDonationSchema, type ChristmasDinnerDonationFormState } from "@/app/lib/definitions";
 import { createChristmasDinnerDonation } from "@/app/lib/db";
 import { checkRateLimit } from "@/app/lib/rate-limit";
+import { ARCHIVED_PROGRAM_MESSAGE, isProgramActive } from "@/app/lib/programs";
 
 export async function submitChristmasDinnerDonation(
   _state: ChristmasDinnerDonationFormState,
   formData: FormData,
 ): Promise<ChristmasDinnerDonationFormState> {
   try {
+    if (!(await isProgramActive("winter-food-drive"))) {
+      return { message: ARCHIVED_PROGRAM_MESSAGE };
+    }
+
     const { allowed } = await checkRateLimit("signup:christmas-dinner-donation");
     if (!allowed) {
       return { message: "Too many submission attempts. Please try again in 15 minutes." };

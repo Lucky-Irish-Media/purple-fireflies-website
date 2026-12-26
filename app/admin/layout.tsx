@@ -4,6 +4,7 @@ import { verifySession } from "@/app/lib/dal";
 import { logout } from "@/app/actions/auth";
 import { MobileSidebar } from "@/app/admin/components/MobileSidebar";
 import { DesktopNav } from "@/app/admin/components/DesktopNav";
+import { canRoleAccessProgram, getProgramsWithStatus } from "@/app/lib/programs";
 
 export default async function AdminLayout({
   children,
@@ -17,12 +18,22 @@ export default async function AdminLayout({
     redirect("/volunteer");
   }
 
+  const navPrograms = (await getProgramsWithStatus())
+    .filter((program) => canRoleAccessProgram(session.role, program.slug))
+    .map((program) => ({
+      slug: program.slug,
+      label: program.adminLabel,
+      href: program.adminHref,
+      status: program.status,
+    }));
+  const showAllPrograms = session.role === "admin";
+
   return (
     <div className="min-h-full flex flex-col bg-background">
       <header className="bg-gradient-to-r from-primary-dark to-primary shadow-lg">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-14">
           <div className="flex items-center gap-2 sm:gap-6">
-            <MobileSidebar role={session.role} />
+            <MobileSidebar role={session.role} programs={navPrograms} showAllPrograms={showAllPrograms} />
             <Link
               href="/admin"
               className="text-lg font-bold text-white tracking-tight"
@@ -53,7 +64,7 @@ export default async function AdminLayout({
         </div>
       </header>
 
-      <DesktopNav role={session.role} />
+      <DesktopNav role={session.role} programs={navPrograms} showAllPrograms={showAllPrograms} />
 
       <main className="flex-1 p-4 sm:p-6">{children}</main>
     </div>

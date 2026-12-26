@@ -3,8 +3,19 @@ export const dynamic = "force-dynamic";
 import { getOpenVolunteerDays, getSlotUsageForDay } from "@/app/lib/db";
 import VolunteerMealSignupForm from "@/components/VolunteerMealSignupForm";
 import VolunteerDaysCalendarModal from "@/components/VolunteerDaysCalendarModal";
+import ProgramEndedNotice from "@/components/ProgramEndedNotice";
+import { getProgramStatus } from "@/app/lib/programs";
 
 export default async function WinterFoodDriveVolunteerPage() {
+  if ((await getProgramStatus("winter-food-drive")) === "archived") {
+    return (
+      <div className="max-w-3xl mx-auto p-6 space-y-6">
+        <h1 className="text-2xl font-bold text-foreground">Winter Food Drive - Volunteer in the Kitchen</h1>
+        <ProgramEndedNotice />
+      </div>
+    );
+  }
+
   const days = await getOpenVolunteerDays();
   const today = new Date().toISOString().slice(0, 10);
   const upcoming = days.filter((d) => d.date >= today);
