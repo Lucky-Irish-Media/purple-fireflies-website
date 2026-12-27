@@ -4,13 +4,17 @@ import Link from "next/link";
 import AcceptableDonationsList from "@/components/AcceptableDonationsList";
 import ChristmasDinnerRsvpForm from "@/components/ChristmasDinnerRsvpForm";
 import ChristmasDinnerDonationForm from "@/components/ChristmasDinnerDonationForm";
+import ProgramEndedNotice from "@/components/ProgramEndedNotice";
+import { getProgramStatus } from "@/app/lib/programs";
 
 export const metadata = {
   title: "Christmas Dinner RSVP | Purple Fireflies",
   description: "RSVP for the Winter Food Drive and Christmas Dinner on Christmas Day at The Plains United Methodist Church.",
 };
 
-export default function ChristmasDinnerRsvpPage() {
+export default async function ChristmasDinnerRsvpPage() {
+  const isActive = (await getProgramStatus("winter-food-drive")) === "active";
+
   return (
     <div className="max-w-5xl mx-auto p-6 space-y-8">
       <p>
@@ -51,14 +55,18 @@ export default function ChristmasDinnerRsvpPage() {
 
       <AcceptableDonationsList />
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <section className="rounded-xl border border-primary/10 bg-white p-6 shadow-sm">
-          <ChristmasDinnerRsvpForm />
-        </section>
-        <section className="rounded-xl border border-primary/10 bg-white p-6 shadow-sm">
-          <ChristmasDinnerDonationForm />
-        </section>
-      </div>
+      {isActive ? (
+        <div className="grid gap-6 md:grid-cols-2">
+          <section className="rounded-xl border border-primary/10 bg-white p-6 shadow-sm">
+            <ChristmasDinnerRsvpForm />
+          </section>
+          <section className="rounded-xl border border-primary/10 bg-white p-6 shadow-sm">
+            <ChristmasDinnerDonationForm />
+          </section>
+        </div>
+      ) : (
+        <ProgramEndedNotice />
+      )}
     </div>
   );
 }

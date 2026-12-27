@@ -1,55 +1,14 @@
 import Link from "next/link";
 import { getLatestPublishedNewsletter } from "@/app/lib/db";
+import { getActivePrograms } from "@/app/lib/programs";
 
 export const dynamic = "force-dynamic";
 
-const programs = [
-  {
-    icon: "🍲",
-    title: "Meal Delivery",
-    desc: "Hot, nutritious meals delivered to neighbors in need every week.",
-    href: "/programs/meal-delivery",
-    cta: "Sign up",
-  },
-  {
-    icon: "👁️",
-    title: "Legal Observers",
-    desc: "Trained volunteers documenting government conduct at protests.",
-    href: "/programs/legal-observers",
-    cta: "Learn more",
-  },
-  {
-    icon: "🛒",
-    title: "Springfield Neighbors",
-    desc: "Pantry staples and Walmart eGift cards for neighbors in Springfield.",
-    href: "/programs/springfield-neighbors",
-    cta: "Learn more",
-  },
-  {
-    icon: "🐾",
-    title: "Sponsor a Pet Program",
-    desc: "Help neighbors keep their pets by covering vet and supply costs.",
-    href: "/programs/sponsor-a-pet",
-    cta: "Learn more",
-  },
-  {
-    icon: "🤝",
-    title: "Community",
-    desc: "Events and resources that connect neighbors and build shared purpose.",
-    href: "/programs",
-    cta: "Learn more",
-  },
-  {
-    icon: "🙌",
-    title: "Volunteer",
-    desc: "Join our driver and volunteer network and make a direct difference.",
-    href: "/programs/meal-delivery/volunteer-signup",
-    cta: "Volunteer",
-  },
-];
-
 export default async function Home() {
-  const latest = await getLatestPublishedNewsletter();
+  const [latest, activePrograms] = await Promise.all([
+    getLatestPublishedNewsletter(),
+    getActivePrograms(),
+  ]);
   return (
     <div className="flex flex-col flex-1 font-sans">
       {/* Hero */}
@@ -88,10 +47,10 @@ export default async function Home() {
       <section className="px-4 py-16 bg-white">
         <div className="max-w-5xl mx-auto">
           <h2 className="text-2xl font-bold text-foreground text-center mb-8">What we do</h2>
-          <div className="grid gap-6 md:grid-cols-3">
-            {programs.map((p, i) => (
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+            {activePrograms.map((p, i) => (
               <div
-                key={p.title}
+                key={p.slug}
                 className="rounded-xl p-6 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-md"
                 style={{
                   background: "#fff",
@@ -106,14 +65,14 @@ export default async function Home() {
                 >
                   {p.icon}
                 </div>
-                <h3 className="text-lg font-bold text-foreground mb-2">{p.title}</h3>
-                <p className="text-text-secondary leading-relaxed flex-1 text-sm">{p.desc}</p>
+                <h3 className="text-lg font-bold text-foreground mb-2">{p.publicLabel}</h3>
+                <p className="text-text-secondary leading-relaxed flex-1 text-sm">{p.homeDescription}</p>
                 <Link
                   href={p.href}
                   className="mt-5 inline-flex items-center gap-1 text-sm font-semibold transition-colors"
                   style={{ color: "#7C3AED" }}
                 >
-                  {p.cta} →
+                  {p.homeCta} →
                 </Link>
               </div>
             ))}

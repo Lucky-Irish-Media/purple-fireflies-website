@@ -20,6 +20,7 @@ import {
   sendPetApplicationConfirmationEmail,
 } from "@/app/lib/email";
 import { PET_WAIVER_VERSION } from "@/app/lib/pet-waiver";
+import { ARCHIVED_PROGRAM_MESSAGE, isProgramActive } from "@/app/lib/programs";
 
 function getErrorMessage(): string {
   return "An unexpected error occurred. Please try again.";
@@ -38,6 +39,10 @@ export async function submitPetApplication(
   formData: FormData,
 ): Promise<PetApplicationFormState> {
   try {
+    if (!(await isProgramActive("community-pets"))) {
+      return { message: ARCHIVED_PROGRAM_MESSAGE };
+    }
+
     const { allowed } = await checkRateLimit("signup:pet-application");
     if (!allowed) {
       return { message: "Too many signup attempts. Please try again in 15 minutes." };

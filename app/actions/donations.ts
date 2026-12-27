@@ -19,6 +19,7 @@ import {
 import { checkRateLimit } from "@/app/lib/rate-limit";
 import { sendDonationPledgeConfirmation, sendDonationCoordinatorNotification } from "@/app/lib/email";
 import { verifySession } from "@/app/lib/dal";
+import { ARCHIVED_PROGRAM_MESSAGE, isProgramActive } from "@/app/lib/programs";
 
 export type DonationPledgeFormState =
   | { errors?: Record<string, string[]>; message?: string; success?: boolean }
@@ -29,6 +30,10 @@ export async function submitDonationPledge(
   formData: FormData,
 ): Promise<DonationPledgeFormState> {
   try {
+    if (!(await isProgramActive("winter-food-drive"))) {
+      return { message: ARCHIVED_PROGRAM_MESSAGE };
+    }
+
     const { allowed } = await checkRateLimit("pledge:donation");
     if (!allowed) {
       return { message: "Too many pledge attempts. Please try again in 15 minutes." };

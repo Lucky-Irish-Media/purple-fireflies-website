@@ -4,7 +4,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
-export default function Navbar() {
+export interface NavbarProgramLink {
+  href: string;
+  label: string;
+}
+
+export default function Navbar({ programs }: { programs: NavbarProgramLink[] }) {
   const pathname = usePathname();
   const [isProgramsOpen, setIsProgramsOpen] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
@@ -59,41 +64,16 @@ export default function Navbar() {
                     >
                       All Programs
                     </Link>
-                    <Link
-                      href="/programs/meal-delivery"
-                      className="block px-4 py-2.5 text-sm text-white/80 hover:text-white hover:bg-white/10 transition-colors"
-                      onClick={() => setIsProgramsOpen(false)}
-                    >
-                      Meal Delivery
-                    </Link>
-                    <Link
-                      href="/programs/legal-observers"
-                      className="block px-4 py-2.5 text-sm text-white/80 hover:text-white hover:bg-white/10 transition-colors"
-                      onClick={() => setIsProgramsOpen(false)}
-                    >
-                      Legal Observers
-                    </Link>
-                    <Link
-                      href="/programs/springfield-neighbors"
-                      className="block px-4 py-2.5 text-sm text-white/80 hover:text-white hover:bg-white/10 transition-colors"
-                      onClick={() => setIsProgramsOpen(false)}
-                    >
-                      Springfield Neighbors
-                    </Link>
-                    <Link
-                      href="/programs/sponsor-a-pet"
-                      className="block px-4 py-2.5 text-sm text-white/80 hover:text-white hover:bg-white/10 transition-colors"
-                      onClick={() => setIsProgramsOpen(false)}
-                    >
-                      Sponsor a Pet
-                    </Link>
-                    <Link
-                      href="/programs/winter-food-drive"
-                      className="block px-4 py-2.5 text-sm text-white/80 hover:text-white hover:bg-white/10 transition-colors"
-                      onClick={() => setIsProgramsOpen(false)}
-                    >
-                      Winter Food Drive
-                    </Link>
+                    {programs.map((program) => (
+                      <Link
+                        key={program.href}
+                        href={program.href}
+                        className="block px-4 py-2.5 text-sm text-white/80 hover:text-white hover:bg-white/10 transition-colors"
+                        onClick={() => setIsProgramsOpen(false)}
+                      >
+                        {program.label}
+                      </Link>
+                    ))}
                   </div>
                 </div>
               )}
@@ -158,43 +138,18 @@ export default function Navbar() {
               className="block px-3 py-2 text-white/80 hover:text-white hover:bg-white/10 rounded-md transition-colors"
               onClick={() => setIsMobileOpen(false)}
             >
-              Programs — All Programs
+              All Programs
             </Link>
-            <Link
-              href="/programs/meal-delivery"
-              className="block px-3 py-2 text-white/80 hover:text-white hover:bg-white/10 rounded-md transition-colors"
-              onClick={() => setIsMobileOpen(false)}
-            >
-              Programs — Meal Delivery
-            </Link>
-            <Link
-              href="/programs/legal-observers"
-              className="block px-3 py-2 text-white/80 hover:text-white hover:bg-white/10 rounded-md transition-colors"
-              onClick={() => setIsMobileOpen(false)}
-            >
-              Programs — Legal Observers
-            </Link>
-            <Link
-              href="/programs/springfield-neighbors"
-              className="block px-3 py-2 text-white/80 hover:text-white hover:bg-white/10 rounded-md transition-colors"
-              onClick={() => setIsMobileOpen(false)}
-            >
-              Programs — Springfield Neighbors
-            </Link>
-            <Link
-              href="/programs/sponsor-a-pet"
-              className="block px-3 py-2 text-white/80 hover:text-white hover:bg-white/10 rounded-md transition-colors"
-              onClick={() => setIsMobileOpen(false)}
-            >
-              Programs - Sponsor a Pet
-            </Link>
-            <Link
-              href="/programs/winter-food-drive"
-              className="block px-3 py-2 text-white/80 hover:text-white hover:bg-white/10 rounded-md transition-colors"
-              onClick={() => setIsMobileOpen(false)}
-            >
-              Programs - Winter Food Drive
-            </Link>
+            {programs.map((program) => (
+              <Link
+                key={program.href}
+                href={program.href}
+                className="block px-3 py-2 text-white/80 hover:text-white hover:bg-white/10 rounded-md transition-colors"
+                onClick={() => setIsMobileOpen(false)}
+              >
+                Programs - {program.label}
+              </Link>
+            ))}
             <Link
               href="/news"
               className="block px-3 py-2 text-white/80 hover:text-white hover:bg-white/10 rounded-md transition-colors"

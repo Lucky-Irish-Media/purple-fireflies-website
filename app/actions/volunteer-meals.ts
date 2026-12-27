@@ -26,6 +26,7 @@ import { generateRandomPassword } from "@/app/lib/password";
 import { sendVolunteerAccountEmail } from "@/app/lib/email";
 import { sendVolunteerMealConfirmation, sendVolunteerMealCoordinatorNotification } from "@/app/lib/email";
 import { verifySession } from "@/app/lib/dal";
+import { ARCHIVED_PROGRAM_MESSAGE, isProgramActive } from "@/app/lib/programs";
 
 function getErrorMessage(): string {
   return "An unexpected error occurred. Please try again.";
@@ -36,6 +37,10 @@ export async function submitVolunteerSignup(
   formData: FormData
 ): Promise<VolunteerSignupFormState> {
   try {
+    if (!(await isProgramActive("winter-food-drive"))) {
+      return { message: ARCHIVED_PROGRAM_MESSAGE };
+    }
+
     const { allowed } = await checkRateLimit("signup:volunteer-meal");
     if (!allowed) {
       return { message: "Too many signup attempts. Please try again in 15 minutes." };

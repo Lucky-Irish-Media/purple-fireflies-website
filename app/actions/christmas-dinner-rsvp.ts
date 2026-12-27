@@ -4,12 +4,17 @@ import { revalidatePath } from "next/cache";
 import { ChristmasDinnerRsvpSchema, type ChristmasDinnerRsvpFormState } from "@/app/lib/definitions";
 import { createChristmasDinnerRsvp } from "@/app/lib/db";
 import { checkRateLimit } from "@/app/lib/rate-limit";
+import { ARCHIVED_PROGRAM_MESSAGE, isProgramActive } from "@/app/lib/programs";
 
 export async function submitChristmasDinnerRsvp(
   _state: ChristmasDinnerRsvpFormState,
   formData: FormData,
 ): Promise<ChristmasDinnerRsvpFormState> {
   try {
+    if (!(await isProgramActive("winter-food-drive"))) {
+      return { message: ARCHIVED_PROGRAM_MESSAGE };
+    }
+
     const { allowed } = await checkRateLimit("signup:christmas-dinner");
     if (!allowed) {
       return { message: "Too many RSVP attempts. Please try again in 15 minutes." };

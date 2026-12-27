@@ -1,12 +1,15 @@
 import GivebutterDonationWidget from "@/components/GivebutterDonationWidget";
 import { readEnvVar } from "@/app/lib/env";
+import { isProgramActive } from "@/app/lib/programs";
 
 export const dynamic = "force-dynamic";
 
 export default async function Donate() {
-  const accountId =
-    (await readEnvVar("GIVEBUTTER_WIDGET_ACCOUNT_ID"))?.trim() ||
-    "WCsdHvZKyriW1GgL";
+  const [accountIdRaw, communityPetsActive] = await Promise.all([
+    readEnvVar("GIVEBUTTER_WIDGET_ACCOUNT_ID"),
+    isProgramActive("community-pets"),
+  ]);
+  const accountId = accountIdRaw?.trim() || "WCsdHvZKyriW1GgL";
 
   return (
     <div className="flex flex-col flex-1 font-sans">
@@ -28,7 +31,11 @@ export default async function Donate() {
 
       {/* Campaigns */}
       <section className="px-4 py-16 bg-white">
-        <div className="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div
+          className={`max-w-5xl mx-auto grid grid-cols-1 ${
+            communityPetsActive ? "md:grid-cols-2" : "max-w-xl"
+          } gap-8`}
+        >
           <div className="flex flex-col gap-4">
             <h2 className="text-xl font-bold text-foreground">General Donation</h2>
             <p className="text-sm leading-relaxed text-text-secondary">
@@ -37,13 +44,15 @@ export default async function Donate() {
             <GivebutterDonationWidget campaignCode="GTIM3Q" accountId={accountId} />
           </div>
 
-          <div className="flex flex-col gap-4">
-            <h2 className="text-xl font-bold text-foreground">General Sponsor a Pet Fund</h2>
-            <p className="text-sm leading-relaxed text-text-secondary">
-              Help neighbors keep their pets by covering vet bills, medication, food, and supplies.
-            </p>
-            <GivebutterDonationWidget campaignCode="QXB4GF" accountId={accountId} />
-          </div>
+          {communityPetsActive && (
+            <div className="flex flex-col gap-4">
+              <h2 className="text-xl font-bold text-foreground">General Sponsor a Pet Fund</h2>
+              <p className="text-sm leading-relaxed text-text-secondary">
+                Help neighbors keep their pets by covering vet bills, medication, food, and supplies.
+              </p>
+              <GivebutterDonationWidget campaignCode="QXB4GF" accountId={accountId} />
+            </div>
+          )}
         </div>
       </section>
     </div>
