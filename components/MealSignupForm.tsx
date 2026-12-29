@@ -4,7 +4,7 @@ import { useActionState, useMemo, useState } from "react";
 import { submitMealSignup } from "@/app/actions/meal-signup";
 import type { MealSignupFormState, FrozenServiceWeekWithCount } from "@/app/lib/definitions";
 import { LookupModal } from "@/components/LookupModal";
-import { getMealsCapForDate, isHolidayClosure } from "@/app/lib/delivery-day";
+import { getMealsCapForDate } from "@/app/lib/delivery-day";
 
 const stateOptions = [
   { value: "AL", label: "AL" }, { value: "AK", label: "AK" }, { value: "AZ", label: "AZ" }, { value: "AR", label: "AR" },
@@ -36,7 +36,6 @@ function generateDeliveryDateOptions(blackoutDates: Set<string>) {
   for (let d = new Date(minDate); d <= maxDate; d.setDate(d.getDate() + 1)) {
     const dayOfWeek = d.getDay();
     const dateStr = d.toISOString().split("T")[0];
-    if (isHolidayClosure(dateStr)) continue;
     if (blackoutDates.has(dateStr)) continue;
     if (dayOfWeek === 3) {
       options.push({

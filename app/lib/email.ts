@@ -1,6 +1,6 @@
 import type { Participant, MealSignup, WaitlistEntryWithParticipant } from "@/app/lib/definitions";
 import type { DateDriver } from "@/app/lib/db";
-import { formatDeliveryDay, getDeliveryDay } from "@/app/lib/delivery-day";
+import { formatDeliveryDay, getDeliveryDay, formatFrozenWindow } from "@/app/lib/delivery-day";
 import {
   getCommunityPetsConfig,
   getTaxStatusCopy,
@@ -34,7 +34,8 @@ export async function sendMealSignupConfirmation(signups: MealSignup[], particip
     const parts = mealQuantityParts(s);
     const formatted = new Date(s.delivery_date + "T00:00:00").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
     const day = formatDeliveryDay(s.delivery_day);
-    mealLines.push(`${formatted} (${day}): ${parts.join(" + ")}`);
+    const windowLabel = s.meal_kind === "frozen" && s.delivery_window ? ` - ${formatFrozenWindow(s.delivery_window)}` : "";
+    mealLines.push(`${formatted} (${day}${windowLabel}): ${parts.join(" + ")}`);
   }
 
   const parts: string[] = signups.length > 0 ? mealQuantityParts(signups[0]) : [];

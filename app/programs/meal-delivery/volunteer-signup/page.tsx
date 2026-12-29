@@ -1,9 +1,15 @@
 import { DriverVolunteerForm } from "@/components/DriverVolunteerForm";
 import ProgramEndedNotice from "@/components/ProgramEndedNotice";
 import { getProgramStatus } from "@/app/lib/programs";
+import { getClosedDeliveryDates, getBlackoutDates } from "@/app/lib/db";
 
 export default async function VolunteerSignupPage() {
-  const isActive = (await getProgramStatus("meal-delivery")) === "active";
+  const [status, closedDates, blackoutDates] = await Promise.all([
+    getProgramStatus("meal-delivery"),
+    getClosedDeliveryDates(),
+    getBlackoutDates(),
+  ]);
+  const isActive = status === "active";
 
   return (
     <main className="mx-auto max-w-4xl px-6 py-12">
@@ -11,8 +17,9 @@ export default async function VolunteerSignupPage() {
 
       <div className="space-y-6 text-lg text-text-secondary">
         <p>
-          Help deliver meals to those who can&apos;t get to town. We need volunteer drivers for Wednesdays and Thursdays
-          to pick up meals in Athens and deliver them to surrounding communities.
+          Help deliver meals to those who can&apos;t get to town. We need volunteer drivers for hot meal runs on
+          Wednesdays and Thursdays, and frozen meal deliveries on any day in the morning or afternoon, to pick up
+          meals in Athens and deliver them to surrounding communities.
         </p>
 
         <p>
@@ -26,7 +33,7 @@ export default async function VolunteerSignupPage() {
       </div>
 
       <div className="mt-10">
-        {isActive ? <DriverVolunteerForm /> : <ProgramEndedNotice />}
+        {isActive ? <DriverVolunteerForm closedDates={closedDates} blackoutDates={blackoutDates} /> : <ProgramEndedNotice />}
       </div>
     </main>
   );

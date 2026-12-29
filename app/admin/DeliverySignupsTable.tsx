@@ -5,6 +5,7 @@ import type { DeliverySignupOverview } from "@/app/lib/definitions";
 import { DataTable } from "./components/DataTable";
 import { formatDate, formatPhone, getDeliveryDayBadge, DeliveryDateFilter, deliveryDateFilterFn } from "./lib/utils";
 import { createColumnHelper, type ColumnDef, filterFns } from "@tanstack/react-table";
+import { formatDriverSlot } from "@/app/lib/delivery-day";
 
 interface Props {
   initialData: DeliverySignupOverview[];
@@ -98,7 +99,10 @@ export default function DeliverySignupsTable({ initialData }: Props) {
           return (
             <div className="space-y-0.5">
               <div className="text-text-secondary text-sm">{formatDate(r.delivery_date)}</div>
-              <div className="text-xs">{getDeliveryDayBadge(r.delivery_day)}</div>
+              <div className="text-xs">
+                {getDeliveryDayBadge(r.delivery_day)}
+                <span className="ml-1 text-text-secondary">{formatDriverSlot(r.delivery_slot)}</span>
+              </div>
             </div>
           );
         },

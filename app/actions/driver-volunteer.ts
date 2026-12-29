@@ -4,11 +4,11 @@ import { headers } from "next/headers";
 
 import bcrypt from "bcryptjs";
 import { DriverVolunteerSchema, type DriverVolunteerFormState } from "@/app/lib/definitions";
-import { createDriverVolunteer, getParticipantByEmail, createParticipant, updateParticipant, getDriverVolunteersByEmailOrPhone, getUserByEmail, createUser, createWaiverSignature, getWaiverSignatureByParticipantId, updateDriverParticipantStatus, isDeliveryDateClosed } from "@/app/lib/db";
+import { createDriverVolunteer, getParticipantByEmail, createParticipant, updateParticipant, getDriverVolunteersByEmailOrPhone, getUserByEmail, createUser, createWaiverSignature, getWaiverSignatureByParticipantId, updateDriverParticipantStatus, isDeliveryDateClosed, getBlackoutDates } from "@/app/lib/db";
 import { checkRateLimit } from "@/app/lib/rate-limit";
 import { generateRandomPassword } from "@/app/lib/password";
 import { sendVolunteerAccountEmail } from "@/app/lib/email";
-import { isStandardDeliveryDay, isHolidayClosure } from "@/app/lib/delivery-day";
+import { isDriverSlotAllowedOnDate, formatDriverAvailabilityLabel } from "@/app/lib/delivery-day";
 import { WAIVER_VERSION } from "@/app/lib/waiver";
 import { ARCHIVED_PROGRAM_MESSAGE, isProgramActive } from "@/app/lib/programs";
 
@@ -30,7 +30,11 @@ export async function submitDriverVolunteer(
       return { message: "Too many signup attempts. Please try again in 15 minutes." };
     }
 
-    const deliveryDates = formData.getAll("deliveryDates") as string[];
+    const rawAvailability = formData.getAll("availability") as string[];
+    const submittedAvailability = rawAvailability.map((entry) => {
+      const [date, slot] = entry.split("|");
+      return { date: date ?? "", slot: slot ?? "" };
+    });
     const regions = formData.getAll("regions") as string[];
 
     // The waiver fields only render when the driver still needs to sign, so a
@@ -42,7 +46,7 @@ export async function submitDriverVolunteer(
       email: formData.get("email"),
       phone: formData.get("phone"),
       onSignal: formData.get("onSignal"),
-      deliveryDates,
+      availability: submittedAvailability,
       regions,
       driverLicenseNumber: formData.get("driverLicenseNumber") ?? undefined,
       licenseState: formData.get("licenseState") ?? undefined,
@@ -60,19 +64,24 @@ export async function submitDriverVolunteer(
 
     const data = validatedFields.data;
 
-    const nonStandardDates = data.deliveryDates.filter((d) => !isStandardDeliveryDay(d));
-    if (nonStandardDates.length > 0) {
-      return { message: "Driver volunteer signups are only available on Wednesdays and Thursdays." };
+    const seenAvailability = new Set<string>();
+    const availability = data.availability.filter((item) => {
+      const key = `${item.date}|${item.slot}`;
+      if (seenAvailability.has(key)) return false;
+      seenAvailability.add(key);
+      return true;
+    });
+
+    const invalidSlotDate = availability.find((item) => !isDriverSlotAllowedOnDate(item.date, item.slot));
+    if (invalidSlotDate) {
+      return { message: "Hot meal deliveries are only available on Wednesdays and Thursdays." };
     }
 
-    const holidayDates = data.deliveryDates.filter((d) => isHolidayClosure(d));
-    if (holidayDates.length > 0) {
-      return { message: "Driver volunteer signups are not available on UCM-closed holidays." };
-    }
-
-    for (const date of data.deliveryDates) {
-      if (await isDeliveryDateClosed(date)) {
-        return { message: `${new Date(date).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })} is closed to new signups.` };
+    const blackoutDates = new Set(await getBlackoutDates());
+    const uniqueDates = [...new Set(availability.map((item) => item.date))];
+    for (const date of uniqueDates) {
+      if (await isDeliveryDateClosed(date) || blackoutDates.has(date)) {
+        return { message: `${new Date(date + "T00:00:00").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })} is closed to new signups.` };
       }
     }
 
@@ -146,20 +155,27 @@ export async function submitDriverVolunteer(
     }
 
     const existingVolunteers = await getDriverVolunteersByEmailOrPhone(data.email, data.phone);
-    const existingDates = new Set(
-      existingVolunteers.map((v) => v.delivery_date)
-    );
+    const existingKeys = new Set<string>();
+    for (const v of existingVolunteers) {
+      existingKeys.add(`${v.delivery_date}|${v.delivery_slot}`);
+      if (v.delivery_slot === "any") {
+        existingKeys.add(`${v.delivery_date}|*`);
+      }
+    }
+    const isDuplicate = (item: { date: string; slot: string }) =>
+      existingKeys.has(`${item.date}|${item.slot}`) || existingKeys.has(`${item.date}|*`);
 
-    const newDates = data.deliveryDates.filter((d) => !existingDates.has(d));
-    const duplicateDates = data.deliveryDates.filter((d) => existingDates.has(d));
+    const newAvailability = availability.filter((item) => !isDuplicate(item));
+    const duplicateAvailability = availability.filter((item) => isDuplicate(item));
 
     const signups = [];
-    for (const deliveryDate of newDates) {
+    for (const item of newAvailability) {
       const signup = await createDriverVolunteer({
         participantId: participant.id,
         onSignal: data.onSignal,
         regions: data.regions.join(", "),
-        deliveryDate,
+        deliveryDate: item.date,
+        deliverySlot: item.slot,
       });
       signups.push(signup);
     }
@@ -182,22 +198,18 @@ export async function submitDriverVolunteer(
     }
 
     let message = "success";
-    let selectedDates = newDates
-      .map((d) => new Date(d).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }))
-      .join(", ");
+    const formatAvailability = (item: { date: string; slot: string }) =>
+      formatDriverAvailabilityLabel(item.date, item.slot as Parameters<typeof formatDriverAvailabilityLabel>[1]);
+    let selectedDates = newAvailability.map(formatAvailability).join(", ");
 
-    if (duplicateDates.length > 0) {
-      const dupFormatted = duplicateDates
-        .map((d) => new Date(d).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }))
-        .join(", ");
-      if (newDates.length > 0) {
+    if (duplicateAvailability.length > 0) {
+      const dupFormatted = duplicateAvailability.map(formatAvailability).join(", ");
+      if (newAvailability.length > 0) {
         message = `Added: ${selectedDates}. Already signed up: ${dupFormatted}.`;
       } else {
         message = `You were already signed up for: ${dupFormatted}.`;
       }
-      selectedDates = data.deliveryDates
-        .map((d) => new Date(d).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }))
-        .join(", ");
+      selectedDates = availability.map(formatAvailability).join(", ");
     }
 
     return { message, selectedDates, accountCreated };

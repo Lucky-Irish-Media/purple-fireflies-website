@@ -8,6 +8,7 @@ import { DataTable } from "./components/DataTable";
 import { Modal } from "./components/Modal";
 import { formatDate, formatPhone, formatDateTime, getSignalBadge, getDriverStatusBadge, getLiabilityBadge } from "./lib/utils";
 import { createColumnHelper, type ColumnDef, filterFns } from "@tanstack/react-table";
+import { DRIVER_DELIVERY_SLOTS, formatDriverSlot } from "@/app/lib/delivery-day";
 
 const regions = [
   "North",
@@ -265,12 +266,25 @@ function VolunteerFormFields({ state, volunteer }: {
         {state?.errors?.regions && <p className="text-sm text-red-500">{state.errors.regions[0]}</p>}
       </fieldset>
 
-      <div>
-        <label htmlFor="dv-deliveryDate" className="block text-sm font-medium text-foreground mb-1">Delivery Date</label>
-        <input id="dv-deliveryDate" name="deliveryDate" type="date" required defaultValue={volunteer?.delivery_date || ""}
-          className="w-full rounded-lg border border-primary/10 bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-        />
-        {state?.errors?.deliveryDate && <p className="mt-1 text-sm text-red-500">{state.errors.deliveryDate[0]}</p>}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label htmlFor="dv-deliveryDate" className="block text-sm font-medium text-foreground mb-1">Delivery Date</label>
+          <input id="dv-deliveryDate" name="deliveryDate" type="date" required defaultValue={volunteer?.delivery_date || ""}
+            className="w-full rounded-lg border border-primary/10 bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+          />
+          {state?.errors?.deliveryDate && <p className="mt-1 text-sm text-red-500">{state.errors.deliveryDate[0]}</p>}
+        </div>
+        <div>
+          <label htmlFor="dv-deliverySlot" className="block text-sm font-medium text-foreground mb-1">Delivery Time</label>
+          <select id="dv-deliverySlot" name="deliverySlot" defaultValue={volunteer?.delivery_slot || "any"}
+            className="w-full rounded-lg border border-primary/10 bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+          >
+            {DRIVER_DELIVERY_SLOTS.map((slot) => (
+              <option key={slot} value={slot}>{formatDriverSlot(slot)}</option>
+            ))}
+          </select>
+          {state?.errors?.deliverySlot && <p className="mt-1 text-sm text-red-500">{state.errors.deliverySlot[0]}</p>}
+        </div>
       </div>
 
       {state?.message && !state?.errors && (
@@ -421,7 +435,7 @@ export default function DriverVolunteersTable({
         enableGlobalFilter: false,
       },
     ),
-    columnHelper.accessor((row) => row.days.length, {
+    columnHelper.accessor((row) => new Set(row.days.map((d) => d.delivery_date)).size, {
       id: "day_count",
       header: "# of Days",
       cell: (info) => <span className="text-text-secondary">{info.getValue()}</span>,
@@ -470,6 +484,12 @@ export default function DriverVolunteersTable({
       id: "delivery_date",
       header: "Delivery Date",
       cell: (info) => <span className="text-text-secondary">{formatDate(info.getValue())}</span>,
+      enableGlobalFilter: false,
+    }),
+    dayColumnHelper.accessor((row) => row.delivery_slot, {
+      id: "delivery_slot",
+      header: "Delivery Time",
+      cell: (info) => <span className="text-text-secondary">{formatDriverSlot(info.getValue())}</span>,
       enableGlobalFilter: false,
     }),
     dayColumnHelper.accessor((row) => row.on_signal, {
@@ -792,14 +812,29 @@ export default function DriverVolunteersTable({
       >
         <form action={duplicateAction} className="space-y-4">
           <input type="hidden" name="id" value={duplicatingVolunteer?.id || ""} />
-          <div>
-            <label htmlFor="dup-deliveryDate" className="block text-sm font-medium text-foreground mb-1">
-              Delivery Date
-            </label>
-            <input id="dup-deliveryDate" name="deliveryDate" type="date" required
-              className="w-full rounded-lg border border-primary/10 bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-            />
-            {duplicateState?.errors?.deliveryDate && <p className="mt-1 text-sm text-red-500">{duplicateState.errors.deliveryDate[0]}</p>}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="dup-deliveryDate" className="block text-sm font-medium text-foreground mb-1">
+                Delivery Date
+              </label>
+              <input id="dup-deliveryDate" name="deliveryDate" type="date" required
+                className="w-full rounded-lg border border-primary/10 bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+              {duplicateState?.errors?.deliveryDate && <p className="mt-1 text-sm text-red-500">{duplicateState.errors.deliveryDate[0]}</p>}
+            </div>
+            <div>
+              <label htmlFor="dup-deliverySlot" className="block text-sm font-medium text-foreground mb-1">
+                Delivery Time
+              </label>
+              <select id="dup-deliverySlot" name="deliverySlot" defaultValue={duplicatingVolunteer?.delivery_slot || "frozen_morning"}
+                className="w-full rounded-lg border border-primary/10 bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+              >
+                {DRIVER_DELIVERY_SLOTS.map((slot) => (
+                  <option key={slot} value={slot}>{formatDriverSlot(slot)}</option>
+                ))}
+              </select>
+              {duplicateState?.errors?.deliverySlot && <p className="mt-1 text-sm text-red-500">{duplicateState.errors.deliverySlot[0]}</p>}
+            </div>
           </div>
           {duplicateState?.message && !duplicateState?.errors && (
             <p className="text-sm text-red-500">{duplicateState.message}</p>

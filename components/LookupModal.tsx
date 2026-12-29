@@ -4,6 +4,7 @@ import { useState } from "react";
 import { getMyMealSignups, getMyDriverVolunteerSignups, getMyDonationSignups, getMyVolunteerMealSignups, getMyChristmasDinnerRsvps, getMyChristmasDinnerDonations } from "@/app/actions/lookup-signups";
 import type { MealSignup, FrozenMealRequestWithDetails, DriverVolunteer, VolunteerSignupWithDay, DonationSignupWithParticipant, ChristmasDinnerRsvp, ChristmasDinnerDonation } from "@/app/lib/definitions";
 import { formatArrivalDetails } from "@/app/lib/volunteer-day";
+import { formatDriverSlot, formatFrozenWindow } from "@/app/lib/delivery-day";
 
 interface LookupModalProps {
   type: "meal" | "driver" | "donation" | "volunteer-meal" | "christmas-dinner" | "christmas-dinner-donation";
@@ -160,7 +161,7 @@ export function LookupModal({ type, onClose }: LookupModalProps) {
                     </p>
                     <p className="text-sm text-text-secondary">
                       {isScheduled
-                        ? `Scheduled for ${scheduledDate || "the assigned delivery date"}`
+                        ? `Scheduled for ${scheduledDate || "the assigned delivery date"}${request.delivery_window ? ` (${formatFrozenWindow(request.delivery_window)})` : ""}`
                         : "Delivery date pending"}
                     </p>
                   </div>
@@ -180,7 +181,7 @@ export function LookupModal({ type, onClose }: LookupModalProps) {
                   </p>
                   <p className="text-sm text-text-secondary">
                     {signup.meal_kind === "frozen" ? (
-                      <>{signup.regular_quantity} Frozen plate{signup.regular_quantity === 1 ? "" : "s"}</>
+                      <>{signup.regular_quantity} Frozen plate{signup.regular_quantity === 1 ? "" : "s"}{signup.delivery_window ? ` · ${formatFrozenWindow(signup.delivery_window)}` : ""}</>
                     ) : (
                       <>
                         {signup.regular_quantity > 0 && `${signup.regular_quantity} Regular`}
@@ -201,6 +202,7 @@ export function LookupModal({ type, onClose }: LookupModalProps) {
                       day: "numeric",
                     })}
                   </p>
+                  <p className="text-sm text-text-secondary">{formatDriverSlot(signup.delivery_slot)}</p>
                   <p className="text-sm text-text-secondary">Regions: {signup.regions}</p>
                 </div>
               ))}

@@ -6,6 +6,7 @@ import type {
   CancelVolunteerSignupState,
   VolunteerSignupWithDeliveries,
 } from "@/app/lib/definitions";
+import { formatDriverSlot } from "@/app/lib/delivery-day";
 
 function formatDate(dateStr: string): string {
   return new Date(dateStr + "T00:00:00").toLocaleDateString("en-US", {
@@ -64,6 +65,9 @@ export function SignupsSection({
                 {formatDate(signup.delivery_date)}
               </h3>
               <p className="mt-1 text-sm text-text-secondary">
+                {formatDriverSlot(signup.delivery_slot)}
+              </p>
+              <p className="text-sm text-text-secondary">
                 Regions: {signup.regions}
               </p>
               <p className="text-sm text-text-secondary">
@@ -74,7 +78,7 @@ export function SignupsSection({
               action={action}
               onSubmit={(e) => {
                 if (
-                  !confirm("Cancel this signup date and its deliveries?")
+                  !confirm("Cancel this signup slot and its deliveries?")
                 ) {
                   e.preventDefault();
                 }

@@ -191,6 +191,7 @@ const DuplicateFrozenRequestSchema = z.object({
 const AssignFrozenRequestSchema = z.object({
   id: z.coerce.number().int().positive(),
   deliveryDate: z.string().min(1, "Delivery date is required."),
+  deliveryWindow: z.enum(["morning", "afternoon"], { message: "Please select morning or afternoon." }),
 });
 
 export async function createFrozenRequestAction(
@@ -411,6 +412,7 @@ export async function assignFrozenMealRequestAction(
     const validated = AssignFrozenRequestSchema.safeParse({
       id: formData.get("id"),
       deliveryDate: formData.get("deliveryDate"),
+      deliveryWindow: formData.get("deliveryWindow"),
     });
 
     if (!validated.success) {
@@ -443,7 +445,7 @@ export async function assignFrozenMealRequestAction(
       return { message: "Participant record not found." };
     }
 
-    const { signup } = await scheduleFrozenMealRequest(data.id, data.deliveryDate);
+    const { signup } = await scheduleFrozenMealRequest(data.id, data.deliveryDate, data.deliveryWindow);
 
     try {
       await sendMealSignupConfirmation([signup], participant);

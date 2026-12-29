@@ -10,6 +10,7 @@ import type { DriverVolunteerWithParticipant } from "@/app/lib/definitions";
 const phoneRegex = /^(\+1[-\s.]?)?\(?\d{3}\)?[-\s.]?\d{3}[-\s.]?\d{4}$/;
 
 const regions = ["North", "South", "East", "West", "The Plains", "Chauncey", "Glouster/Jacksonville/Trimble"] as const;
+const deliverySlots = ["any", "hot", "frozen_morning", "frozen_afternoon"] as const;
 
 const AdminDriverVolunteerSchema = z.object({
   name: z.string().min(1, "Name is required.").trim(),
@@ -18,6 +19,7 @@ const AdminDriverVolunteerSchema = z.object({
   onSignal: z.enum(["yes", "no", "willing"], "Please select an option."),
   regions: z.array(z.enum(regions)).min(1, "Select at least one region."),
   deliveryDate: z.string().min(1, "Delivery date is required."),
+  deliverySlot: z.enum(deliverySlots).default("any"),
 });
 
 export type AdminDriverVolunteerActionState = {
@@ -34,6 +36,7 @@ const AdminDriverVolunteerUpdateSchema = z.object({
   onSignal: z.enum(["yes", "no", "willing"], "Please select an option."),
   regions: z.array(z.enum(regions)).min(1, "Select at least one region."),
   deliveryDate: z.string().min(1, "Delivery date is required."),
+  deliverySlot: z.enum(deliverySlots).default("any"),
 });
 
 export async function updateDriverVolunteerAction(
@@ -53,6 +56,7 @@ export async function updateDriverVolunteerAction(
       onSignal: formData.get("onSignal"),
       regions,
       deliveryDate: formData.get("deliveryDate"),
+      deliverySlot: formData.get("deliverySlot") || undefined,
     });
 
     if (!validated.success) {
@@ -93,6 +97,7 @@ export async function updateDriverVolunteerAction(
       onSignal: data.onSignal,
       regions: data.regions.join(", "),
       deliveryDate: data.deliveryDate,
+      deliverySlot: data.deliverySlot,
     });
 
     const volunteers = await getDriverVolunteers();
@@ -122,6 +127,7 @@ export async function createDriverVolunteerAction(
       onSignal: formData.get("onSignal"),
       regions,
       deliveryDate: formData.get("deliveryDate"),
+      deliverySlot: formData.get("deliverySlot") || undefined,
     });
 
     if (!validated.success) {
@@ -162,6 +168,7 @@ export async function createDriverVolunteerAction(
       onSignal: data.onSignal,
       regions: data.regions.join(", "),
       deliveryDate: data.deliveryDate,
+      deliverySlot: data.deliverySlot,
     });
 
     const volunteers = await getDriverVolunteers();
@@ -184,10 +191,17 @@ export async function duplicateDriverVolunteerAction(
 
     const id = Number(formData.get("id"));
     const deliveryDate = formData.get("deliveryDate") as string;
+    const rawSlot = (formData.get("deliverySlot") as string | null) || undefined;
 
     if (!id || !deliveryDate) {
       return { message: "Missing required fields." };
     }
+
+    const slotParsed = z.enum(deliverySlots).safeParse(rawSlot);
+    if (!slotParsed.success) {
+      return { errors: { deliverySlot: ["Please select a valid delivery time."] } };
+    }
+    const deliverySlot = slotParsed.data;
 
     const existing = await getDriverById(id);
     if (!existing) {
@@ -195,8 +209,11 @@ export async function duplicateDriverVolunteerAction(
     }
 
     const existingForDate = await getDriverVolunteersByParticipantAndDate(existing.participant_id, deliveryDate);
-    if (existingForDate.length > 0) {
-      return { message: "This participant already has a volunteer entry for the selected date." };
+    const alreadyMatches = existingForDate.some(
+      (v) => v.delivery_slot === deliverySlot || v.delivery_slot === "any" || deliverySlot === "any",
+    );
+    if (alreadyMatches) {
+      return { message: "This participant already has a volunteer entry for the selected date and time." };
     }
 
     await createDriverVolunteer({
@@ -204,6 +221,7 @@ export async function duplicateDriverVolunteerAction(
       onSignal: existing.on_signal,
       regions: existing.regions,
       deliveryDate,
+      deliverySlot,
     });
 
     const volunteers = await getDriverVolunteers();

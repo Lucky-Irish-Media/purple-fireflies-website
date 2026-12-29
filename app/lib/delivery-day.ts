@@ -48,10 +48,97 @@ export function formatFrozenWeekLabel(weekStart: string): string {
   return `${format(start)} - ${format(end)}`;
 }
 
-// The public signup forms only offer Wednesday/Thursday; admins can schedule any day.
+// The public hot-meal signup form only offers Wednesday/Thursday; admins can
+// schedule any day, and frozen-meal driver availability can cover any day.
 export function isStandardDeliveryDay(dateStr: string): boolean {
   const day = getDeliveryDay(dateStr);
   return day === "wednesday" || day === "thursday";
+}
+
+export type SelectableDriverSlot = "hot" | "frozen_morning" | "frozen_afternoon";
+export type DriverDeliverySlot = "any" | SelectableDriverSlot;
+export type FrozenDeliveryWindow = "morning" | "afternoon";
+
+export const SELECTABLE_DRIVER_SLOTS: readonly SelectableDriverSlot[] = [
+  "hot",
+  "frozen_morning",
+  "frozen_afternoon",
+];
+
+export const DRIVER_DELIVERY_SLOTS: readonly DriverDeliverySlot[] = [
+  "any",
+  ...SELECTABLE_DRIVER_SLOTS,
+];
+
+export const FROZEN_DELIVERY_WINDOWS: readonly FrozenDeliveryWindow[] = [
+  "morning",
+  "afternoon",
+];
+
+export function formatDriverSlot(slot: DriverDeliverySlot): string {
+  switch (slot) {
+    case "hot":
+      return "Hot meal";
+    case "frozen_morning":
+      return "Frozen morning";
+    case "frozen_afternoon":
+      return "Frozen afternoon";
+    case "any":
+      return "Any time";
+  }
+}
+
+export function formatDriverSlotShort(slot: DriverDeliverySlot): string {
+  switch (slot) {
+    case "hot":
+      return "Hot";
+    case "frozen_morning":
+      return "Frozen AM";
+    case "frozen_afternoon":
+      return "Frozen PM";
+    case "any":
+      return "Any time";
+  }
+}
+
+export function formatFrozenWindow(window: FrozenDeliveryWindow | null | undefined): string {
+  if (window === "morning") return "Morning";
+  if (window === "afternoon") return "Afternoon";
+  return "Any time";
+}
+
+export function getFrozenSlotForWindow(window: FrozenDeliveryWindow): SelectableDriverSlot {
+  return window === "morning" ? "frozen_morning" : "frozen_afternoon";
+}
+
+// Hot slots are only offered on Wednesday/Thursday. Frozen slots are allowed
+// every day. Admin/legacy 'any' rows still cover every day.
+export function isDriverSlotAllowedOnDate(dateStr: string, slot: DriverDeliverySlot): boolean {
+  if (slot === "hot") return isStandardDeliveryDay(dateStr);
+  return true;
+}
+
+// Driver availability matches a meal signup when the driver signed up for the
+// matching slot, the legacy/admin 'any' slot, or the signup has no window yet
+// (older scheduled frozen requests) so either frozen slot is a candidate.
+export function driverSlotMatchesMealSignup(
+  slot: DriverDeliverySlot,
+  mealKind: "hot" | "frozen",
+  deliveryWindow: FrozenDeliveryWindow | null | undefined,
+): boolean {
+  if (slot === "any") return true;
+  if (mealKind === "hot") return slot === "hot";
+  if (deliveryWindow === "morning") return slot === "frozen_morning";
+  if (deliveryWindow === "afternoon") return slot === "frozen_afternoon";
+  return slot === "frozen_morning" || slot === "frozen_afternoon";
+}
+
+export function formatDriverAvailabilityLabel(dateStr: string, slot: DriverDeliverySlot): string {
+  const date = new Date(dateStr + "T00:00:00");
+  const dateLabel = isNaN(date.getTime())
+    ? dateStr
+    : date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  return `${dateLabel} (${formatDriverSlot(slot)})`;
 }
 
 export interface DeliveryDaySchedule {
@@ -124,65 +211,3 @@ export function getMealsCapForDay(day: DeliveryDay): number {
 export function getMealsCapForDate(dateStr: string): number {
   return getMealsCapForDay(getDeliveryDay(dateStr));
 }
-
-// UCM (and the Episcopal Church) are closed on certain holidays, so no
-// Wednesday/Thursday meal delivery or driver pickup happens on those dates.
-// These dates are removed from the public signup forms and rejected by the
-// server actions. Admins can still schedule other days.
-function nthWeekdayOfMonth(year: number, month: number, weekday: number, n: number): Date {
-  // month is 0-based; weekday is 0 (Sun) .. 6 (Sat).
-  const first = new Date(Date.UTC(year, month, 1));
-  const offset = (weekday - first.getUTCDay() + 7) % 7;
-  const day = 1 + offset + (n - 1) * 7;
-  return new Date(Date.UTC(year, month, day));
-}
-
-function lastWeekdayOfMonth(year: number, month: number, weekday: number): Date {
-  const last = new Date(Date.UTC(year, month + 1, 0));
-  const offset = (last.getUTCDay() - weekday + 7) % 7;
-  return new Date(Date.UTC(year, month + 1, 0 - offset));
-}
-
-export function getHolidayClosureDates(year: number): Set<string> {
-  const iso = (d: Date) => d.toISOString().split("T")[0];
-  const dates = new Set<string>();
-
-  // Fixed-date holidays (with weekend observance).
-  const fixed: Array<[number, number]> = [
-    [1, 1],   // New Year's Day
-    [6, 19],  // Juneteenth
-    [7, 4],   // Independence Day
-    [11, 11], // Veterans Day
-    [12, 25], // Christmas Day
-  ];
-  for (const [m, day] of fixed) {
-    const d = new Date(Date.UTC(year, m - 1, day));
-    const dow = d.getUTCDay();
-    let observed = d;
-    if (dow === 6) observed = new Date(Date.UTC(year, m - 1, day - 1)); // Sat -> Fri
-    if (dow === 0) observed = new Date(Date.UTC(year, m - 1, day + 1)); // Sun -> Mon
-    dates.add(iso(observed));
-  }
-
-  // Weekday-based holidays.
-  dates.add(iso(nthWeekdayOfMonth(year, 0, 1, 3)));   // MLK Day: 3rd Monday Jan
-  dates.add(iso(nthWeekdayOfMonth(year, 1, 1, 3)));   // Presidents Day: 3rd Monday Feb
-  dates.add(iso(lastWeekdayOfMonth(year, 4, 1)));     // Memorial Day: last Monday May
-  dates.add(iso(nthWeekdayOfMonth(year, 8, 1, 1)));   // Labor Day: 1st Monday Sep
-  dates.add(iso(nthWeekdayOfMonth(year, 9, 1, 2)));   // Columbus Day: 2nd Monday Oct
-  dates.add(iso(nthWeekdayOfMonth(year, 10, 4, 4)));  // Thanksgiving: 4th Thursday Nov
-
-  return dates;
-}
-
-export function isHolidayClosure(dateStr: string): boolean {
-  const d = new Date(dateStr + "T00:00:00");
-  if (isNaN(d.getTime())) return false;
-  return getHolidayClosureDates(d.getFullYear()).has(dateStr);
-}
-
-// Backwards/alternative names for the same check.
-export const isUcmClosedDate = isHolidayClosure;
-export const isUcmClosedOnDate = isHolidayClosure;
-export const isClosedHoliday = isHolidayClosure;
-export const isHoliday = isHolidayClosure;
