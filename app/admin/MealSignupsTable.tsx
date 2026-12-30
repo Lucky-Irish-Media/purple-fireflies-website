@@ -11,7 +11,7 @@ import { createMealSignupAction, updateMealSignupAction, duplicateMealSignupActi
 import { DataTable } from "./components/DataTable";
 import { Modal } from "./components/Modal";
 import { formatDate, formatPhone, formatDateTime, getContactMethodBadge, getDeliveryDayBadge, getDeliveryStatusBadge, getMealKindBadge, DeliveryDateFilter, deliveryDateFilterFn, requesterFilterFn, mealsFilterFn, todayLocal } from "./lib/utils";
-import { getMealsCapForDate } from "@/app/lib/delivery-day";
+import { getMealsCapForDate, driverSlotMatchesMealSignup, formatDriverSlotShort, formatFrozenWindow } from "@/app/lib/delivery-day";
 import { createColumnHelper, type ColumnDef, filterFns } from "@tanstack/react-table";
 
 const STATE_OPTIONS = [
@@ -108,14 +108,23 @@ function DriverSelectCell({ row, drivers, alwaysAvailableDrivers, isPending, onA
     () => new Set(alwaysAvailableDrivers.map((d) => d.email.toLowerCase())),
     [alwaysAvailableDrivers]
   );
-  const availableDrivers = useMemo(
-    () => drivers.filter(
+  const availableDrivers = useMemo(() => {
+    const compatible = drivers.filter(
       (d) =>
         d.delivery_date === signup.delivery_date &&
-        !alwaysAvailableEmails.has(d.participant_email.toLowerCase())
-    ),
-    [drivers, signup.delivery_date, alwaysAvailableEmails]
-  );
+        !alwaysAvailableEmails.has(d.participant_email.toLowerCase()) &&
+        driverSlotMatchesMealSignup(d.delivery_slot, signup.meal_kind, signup.delivery_window)
+    );
+    if (
+      signup.driver_id &&
+      !(signup.driver_email && alwaysAvailableEmails.has(signup.driver_email.toLowerCase())) &&
+      !compatible.some((d) => d.id === signup.driver_id)
+    ) {
+      const current = drivers.find((d) => d.id === signup.driver_id);
+      if (current) return [current, ...compatible];
+    }
+    return compatible;
+  }, [drivers, signup.delivery_date, signup.meal_kind, signup.delivery_window, signup.driver_id, signup.driver_email, alwaysAvailableEmails]);
   const selectedValue = signup.driver_id
     ? signup.driver_email && alwaysAvailableEmails.has(signup.driver_email.toLowerCase())
       ? alwaysAvailableDriverOptionValue(signup.driver_email)
@@ -142,6 +151,7 @@ function DriverSelectCell({ row, drivers, alwaysAvailableDrivers, isPending, onA
         {availableDrivers.map((d) => (
           <option key={d.id} value={d.id}>
             {d.participant_name}
+            {d.delivery_slot !== "any" ? ` (${formatDriverSlotShort(d.delivery_slot)})` : ""}
           </option>
         ))}
       </select>
@@ -663,7 +673,12 @@ export default function MealSignupsTable({
         return (
           <div className="space-y-0.5">
             <div className="text-text-secondary text-sm">{formatDate(r.delivery_date)}</div>
-            <div className="text-xs">{getDeliveryDayBadge(r.delivery_day)}</div>
+            <div className="text-xs">
+              {getDeliveryDayBadge(r.delivery_day)}
+              {r.meal_kind === "frozen" && r.delivery_window && (
+                <span className="ml-1 text-text-secondary">{formatFrozenWindow(r.delivery_window)}</span>
+              )}
+            </div>
           </div>
         );
       },

@@ -56,7 +56,14 @@ import type {
   ChristmasDinnerRsvp,
   ChristmasDinnerDonation,
 } from "@/app/lib/definitions";
-import { getDeliveryDay, getMealsCapForDate, formatFrozenWeekLabel, type DeliveryDay } from "@/app/lib/delivery-day";
+import {
+  getDeliveryDay,
+  getMealsCapForDate,
+  formatFrozenWeekLabel,
+  type DeliveryDay,
+  type DriverDeliverySlot,
+  type FrozenDeliveryWindow,
+} from "@/app/lib/delivery-day";
 import { ALWAYS_AVAILABLE_DRIVERS, getAlwaysAvailableDriverByEmail, type AlwaysAvailableDriverOption } from "@/app/lib/always-available-drivers";
 
 async function getDB(): Promise<D1Database> {
@@ -64,8 +71,8 @@ async function getDB(): Promise<D1Database> {
   return env.purple_fireflies_db;
 }
 
-const MEAL_SIGNUP_SELECT = `ms.id, ms.participant_id, ms.regular_quantity, ms.vegan_quantity, ms.delivery_day, ms.delivery_date, ms.comments, ms.bag_number, ms.status, ms.meal_kind, ms.created_at`;
-const DRIVER_SELECT = `dv.id, dv.participant_id, dv.on_signal, dv.regions, dv.delivery_day, dv.delivery_date, dv.created_at`;
+const MEAL_SIGNUP_SELECT = `ms.id, ms.participant_id, ms.regular_quantity, ms.vegan_quantity, ms.delivery_day, ms.delivery_date, ms.comments, ms.bag_number, ms.status, ms.meal_kind, ms.delivery_window, ms.created_at`;
+const DRIVER_SELECT = `dv.id, dv.participant_id, dv.on_signal, dv.regions, dv.delivery_day, dv.delivery_date, dv.delivery_slot, dv.created_at`;
 const PARTICIPANT_SELECT = `p.name as participant_name, p.email as participant_email, p.phone as participant_phone, p.address1 as participant_address1, p.address2 as participant_address2, p.city as participant_city, p.state as participant_state, p.zip_code as participant_zip_code, p.contact_method as participant_contact_method, p.internal_notes as participant_internal_notes`;
 const DRIVER_PARTICIPANT_SELECT = `p.name as participant_name, p.email as participant_email, p.phone as participant_phone, p.bag_number as participant_bag_number, p.driver_liability as participant_driver_liability, p.driver_status as participant_driver_status, (SELECT ws.signed_at FROM waiver_signatures ws WHERE ws.participant_id = p.id ORDER BY ws.signed_at DESC LIMIT 1) as waiver_signed_at, p.address1 as participant_address1, p.address2 as participant_address2, p.city as participant_city, p.state as participant_state, p.zip_code as participant_zip_code, p.contact_method as participant_contact_method, p.internal_notes as participant_internal_notes, p.created_at as participant_created_at, p.updated_at as participant_updated_at`;
 const WAITLIST_SELECT = `wl.id, wl.participant_id, wl.delivery_date, wl.regular_quantity, wl.vegan_quantity, wl.comments, wl.status, wl.created_at`;
@@ -271,15 +278,16 @@ export async function createMealSignup(data: {
   comments?: string;
   bagNumber?: string;
   mealKind?: MealKind;
+  deliveryWindow?: FrozenDeliveryWindow | null;
 }): Promise<MealSignup> {
   const db = await getDB();
   const result = await db
     .prepare(
-      `INSERT INTO meal_signups (participant_id, regular_quantity, vegan_quantity, delivery_day, delivery_date, comments, bag_number, meal_kind)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO meal_signups (participant_id, regular_quantity, vegan_quantity, delivery_day, delivery_date, comments, bag_number, meal_kind, delivery_window)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        RETURNING *`
     )
-    .bind(data.participantId, data.regularQuantity, data.veganQuantity, getDeliveryDay(data.deliveryDate), data.deliveryDate, data.comments || null, data.bagNumber || null, data.mealKind || "hot")
+    .bind(data.participantId, data.regularQuantity, data.veganQuantity, getDeliveryDay(data.deliveryDate), data.deliveryDate, data.comments || null, data.bagNumber || null, data.mealKind || "hot", data.deliveryWindow ?? null)
     .first<MealSignup>();
   if (!result) {
     throw new Error("Failed to create meal signup");
@@ -363,15 +371,16 @@ export async function createDriverVolunteer(data: {
   onSignal: "yes" | "no" | "willing";
   regions: string;
   deliveryDate: string;
+  deliverySlot?: DriverDeliverySlot;
 }): Promise<DriverVolunteer> {
   const db = await getDB();
   const result = await db
     .prepare(
-      `INSERT INTO driver_volunteers (participant_id, on_signal, regions, delivery_day, delivery_date)
-       VALUES (?, ?, ?, ?, ?)
+      `INSERT INTO driver_volunteers (participant_id, on_signal, regions, delivery_day, delivery_date, delivery_slot)
+       VALUES (?, ?, ?, ?, ?, ?)
        RETURNING *`
     )
-    .bind(data.participantId, data.onSignal, data.regions, getDeliveryDay(data.deliveryDate), data.deliveryDate)
+    .bind(data.participantId, data.onSignal, data.regions, getDeliveryDay(data.deliveryDate), data.deliveryDate, data.deliverySlot || "any")
     .first<DriverVolunteer>();
   if (!result) {
     throw new Error("Failed to create driver volunteer");
@@ -384,16 +393,17 @@ export async function updateDriverVolunteer(id: number, data: {
   onSignal: "yes" | "no" | "willing";
   regions: string;
   deliveryDate: string;
+  deliverySlot?: DriverDeliverySlot;
 }): Promise<DriverVolunteer> {
   const db = await getDB();
   const result = await db
     .prepare(
       `UPDATE driver_volunteers
-       SET participant_id = ?, on_signal = ?, regions = ?, delivery_day = ?, delivery_date = ?
+       SET participant_id = ?, on_signal = ?, regions = ?, delivery_day = ?, delivery_date = ?, delivery_slot = ?
        WHERE id = ?
        RETURNING *`
     )
-    .bind(data.participantId, data.onSignal, data.regions, getDeliveryDay(data.deliveryDate), data.deliveryDate, id)
+    .bind(data.participantId, data.onSignal, data.regions, getDeliveryDay(data.deliveryDate), data.deliveryDate, data.deliverySlot || "any", id)
     .first<DriverVolunteer>();
   if (!result) {
     throw new Error("Failed to update driver volunteer");
@@ -488,8 +498,8 @@ export async function ensureAlwaysAvailableDriverVolunteer(
   if (!volunteer) {
     volunteer = await db
       .prepare(
-        `INSERT INTO driver_volunteers (participant_id, on_signal, regions, delivery_day, delivery_date)
-         VALUES (?, 'yes', ?, ?, ?)
+        `INSERT INTO driver_volunteers (participant_id, on_signal, regions, delivery_day, delivery_date, delivery_slot)
+         VALUES (?, 'yes', ?, ?, ?, 'any')
          RETURNING id`
       )
       .bind(
@@ -1043,7 +1053,7 @@ export async function getDeliverySignups(): Promise<DeliverySignupOverview[]> {
   const result = await db
     .prepare(
       `SELECT dv.id as driver_volunteer_id, dp.name as driver_name, dp.phone as driver_phone,
-              dv.delivery_day, dv.delivery_date,
+              dv.delivery_day, dv.delivery_date, dv.delivery_slot,
               ms.id as meal_signup_id, mp.name as recipient_name, mp.phone as recipient_phone,
               mp.address1, mp.address2, mp.city, mp.state, mp.zip_code,
               ms.regular_quantity, ms.vegan_quantity, ms.comments
@@ -1062,6 +1072,7 @@ export async function getDeliverySignups(): Promise<DeliverySignupOverview[]> {
       driver_phone: string;
       delivery_day: DeliveryDay;
       delivery_date: string;
+      delivery_slot: DriverDeliverySlot;
       meal_signup_id: number | null;
       recipient_name: string | null;
       recipient_phone: string | null;
@@ -1090,6 +1101,7 @@ export async function getDeliverySignups(): Promise<DeliverySignupOverview[]> {
         driver_phone: row.driver_phone,
         delivery_day: row.delivery_day,
         delivery_date: row.delivery_date,
+        delivery_slot: row.delivery_slot,
         assigned_count: 0,
         assigned_recipients: [],
       });
@@ -1346,7 +1358,8 @@ const FROZEN_REQUEST_SELECT = `fr.id, fr.participant_id, fr.week_id, fr.plate_qu
   p.state as participant_state, p.zip_code as participant_zip_code,
   p.contact_method as participant_contact_method, p.internal_notes as participant_internal_notes,
   fw.label as week_label, fw.week_start as week_start, fw.capacity as week_capacity,
-  ms.delivery_date as delivery_date, ms.delivery_day as delivery_day, ms.status as meal_signup_status`;
+  ms.delivery_date as delivery_date, ms.delivery_day as delivery_day, ms.status as meal_signup_status,
+  ms.delivery_window as delivery_window`;
 
 function withFrozenRequestWeekLabel(row: FrozenMealRequestWithDetails): FrozenMealRequestWithDetails {
   return { ...row, week_label: formatFrozenWeekLabel(row.week_start) };
@@ -1482,7 +1495,8 @@ export async function deleteFrozenMealRequest(id: number): Promise<void> {
 
 export async function scheduleFrozenMealRequest(
   requestId: number,
-  deliveryDate: string
+  deliveryDate: string,
+  deliveryWindow: FrozenDeliveryWindow
 ): Promise<{ request: FrozenMealRequest; signup: MealSignup }> {
   const db = await getDB();
   const request = await db
@@ -1499,6 +1513,7 @@ export async function scheduleFrozenMealRequest(
     deliveryDate,
     comments: request.comments || undefined,
     mealKind: "frozen",
+    deliveryWindow,
   });
 
   const updated = await db

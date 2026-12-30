@@ -192,7 +192,7 @@ export function DeliveryDaysTable({
         <div>
           <h3 className="text-lg font-semibold text-foreground">Blackout Dates</h3>
           <p className="text-sm text-text-secondary">
-            Blackout dates are removed from the public signup form entirely, including the waitlist option, and rejected server-side. Admins can still create and edit hot signups on blackout dates.
+            Blackout dates are removed from the public meal and driver signup forms entirely, including the waitlist option, and rejected server-side. Admins can still create and edit hot signups on blackout dates.
           </p>
         </div>
 

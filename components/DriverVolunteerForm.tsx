@@ -5,48 +5,92 @@ import { submitDriverVolunteer, checkDriverWaiverStatus } from "@/app/actions/dr
 import type { DriverVolunteerFormState } from "@/app/lib/definitions";
 import { WAIVER_TEXT, WAIVER_CERTIFICATION_BULLETS, WAIVER_VERSION, WAIVER_SOURCE_URL } from "@/app/lib/waiver";
 import { LookupModal } from "@/components/LookupModal";
-import { isHolidayClosure } from "@/app/lib/delivery-day";
+import { isFrozenDriverDayAllowed, type SelectableDriverSlot } from "@/app/lib/delivery-day";
 
 const regions = ["North", "South", "East", "West", "The Plains", "Chauncey", "Glouster/Jacksonville/Trimble"];
 
-function generateDriverDateOptions() {
-  const options: { value: string; label: string }[] = [];
+interface AvailabilityDay {
+  date: string;
+  weekdayShort: string;
+  monthDay: string;
+  hotLabel: string | null;
+  slots: SelectableDriverSlot[];
+}
+
+interface AvailabilityWeek {
+  key: string;
+  label: string;
+  days: (AvailabilityDay | null)[];
+}
+
+function toLocalDateString(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function generateAvailabilityWeeks(closedDates: Set<string>, blackoutDates: Set<string>): AvailabilityWeek[] {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-
   const minDate = new Date(today);
-  minDate.setDate(today.getDate());
-
   const maxDate = new Date(today);
   maxDate.setDate(today.getDate() + 30);
 
-  for (let d = new Date(minDate); d <= maxDate; d.setDate(d.getDate() + 1)) {
-    const dayOfWeek = d.getDay();
-    const dateStr = d.toISOString().split("T")[0];
-    if (isHolidayClosure(dateStr)) continue;
-    if (dayOfWeek === 3) {
-      options.push({
-        value: dateStr,
-        label: `Wednesday, ${d.toLocaleDateString("en-US", { month: "short", day: "numeric" })} at 12:00 PM`,
+  const weekStart = new Date(today);
+  const dayOfWeek = weekStart.getDay();
+  weekStart.setDate(weekStart.getDate() + (dayOfWeek === 0 ? -6 : 1 - dayOfWeek));
+
+  const weeks: AvailabilityWeek[] = [];
+  for (let w = new Date(weekStart); w <= maxDate; w.setDate(w.getDate() + 7)) {
+    const days: (AvailabilityDay | null)[] = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(w);
+      d.setDate(w.getDate() + i);
+      const dateStr = toLocalDateString(d);
+      if (d < minDate || d > maxDate || closedDates.has(dateStr) || blackoutDates.has(dateStr)) {
+        days.push(null);
+        continue;
+      }
+      const dow = d.getDay();
+      const slots: SelectableDriverSlot[] = [];
+      if (dow === 3 || dow === 4) slots.push("hot");
+      if (isFrozenDriverDayAllowed(dateStr)) slots.push("frozen_morning", "frozen_afternoon");
+      if (slots.length === 0) {
+        days.push(null);
+        continue;
+      }
+      days.push({
+        date: dateStr,
+        weekdayShort: d.toLocaleDateString("en-US", { weekday: "short" }),
+        monthDay: d.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+        hotLabel: dow === 3 ? "Hot 12 PM" : dow === 4 ? "Hot 5 PM" : null,
+        slots,
       });
-    } else if (dayOfWeek === 4) {
-      options.push({
-        value: dateStr,
-        label: `Thursday, ${d.toLocaleDateString("en-US", { month: "short", day: "numeric" })} at 5:00 PM`,
+    }
+    if (days.some(Boolean)) {
+      const first = new Date(w);
+      const last = new Date(w);
+      last.setDate(w.getDate() + 6);
+      weeks.push({
+        key: toLocalDateString(w),
+        label: `${first.toLocaleDateString("en-US", { month: "short", day: "numeric" })} - ${last.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`,
+        days,
       });
     }
   }
-
-  return options;
+  return weeks;
 }
 
-export function DriverVolunteerForm() {
+export function DriverVolunteerForm({ closedDates = [], blackoutDates = [] }: { closedDates?: string[]; blackoutDates?: string[] }) {
   const [state, formAction, isPending] = useActionState(submitDriverVolunteer, undefined as DriverVolunteerFormState);
   const [showLookup, setShowLookup] = useState(false);
   const [waiverChecked, setWaiverChecked] = useState(false);
   const [waiverSigned, setWaiverSigned] = useState(false);
 
-  const deliveryDateOptions = useMemo(() => generateDriverDateOptions(), []);
+  const unavailableKey = [...closedDates, ...blackoutDates].join(",");
+  const availabilityWeeks = useMemo(
+    () => generateAvailabilityWeeks(new Set(closedDates), new Set(blackoutDates)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [unavailableKey],
+  );
 
   async function handleEmailBlur(e: React.FocusEvent<HTMLInputElement>) {
     const email = e.target.value.trim();
@@ -63,8 +107,9 @@ export function DriverVolunteerForm() {
     <div className="max-w-2xl mx-auto">
       <h2 className="mb-6 text-3xl font-bold text-foreground">Driver Volunteer Signup</h2>
       <p className="mb-8 text-lg text-text-secondary">
-        Volunteer to deliver meals on Wednesdays and Thursdays. Signup is open for a rolling 30-days.
-        Select all dates you are available to drive.
+        Volunteer to deliver hot meals on Wednesdays and Thursdays, or frozen meals Monday, Tuesday, Thursday,
+        Friday, and Sunday in the morning or afternoon. Signup is open for a rolling 30 days. Select every date
+        and time window you are available to drive.
       </p>
 
       <p className="mb-8">
@@ -189,27 +234,73 @@ export function DriverVolunteerForm() {
           )}
         </fieldset>
 
-        <fieldset className="space-y-2">
+        <fieldset className="space-y-3">
           <legend className="block text-sm font-medium text-foreground">
-            Available Delivery Dates <span className="text-red-500">*</span>
+            Available Dates &amp; Times <span className="text-red-500">*</span>
           </legend>
-          <p className="text-sm text-text-secondary">Select all Wednesdays and Thursdays you can volunteer (next 30 days)</p>
-          <div className="space-y-2 max-h-96 overflow-y-auto">
-            {deliveryDateOptions.map((option) => (
-              <label key={option.value} className="flex items-center gap-2 cursor-pointer block">
-                <input
-                  type="checkbox"
-                  name="deliveryDates"
-                  value={option.value}
-                  className="h-4 w-4 text-primary border-input focus:ring-primary rounded"
-                />
-                <span className="text-foreground">{option.label}</span>
-              </label>
-            ))}
-          </div>
-          {state?.errors?.deliveryDates && (
+          <p className="text-sm text-text-secondary">
+            Select every date and time window you can drive in the next 30 days. Hot meals run Wednesdays at
+            12:00 PM and Thursdays at 5:00 PM. Frozen meals can be delivered Monday, Tuesday, Thursday, Friday,
+            and Sunday, morning or afternoon.
+          </p>
+          {availabilityWeeks.length === 0 ? (
+            <div className="rounded-lg bg-amber-50 p-4 text-amber-700" role="note">
+              No delivery dates are currently available for signup.
+            </div>
+          ) : (
+            <>
+              <div className="hidden sm:grid sm:grid-cols-7 gap-1 px-1 text-xs font-medium text-text-secondary">
+                {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((label) => (
+                  <div key={label} className="text-center">{label}</div>
+                ))}
+              </div>
+              <div className="space-y-2 max-h-[32rem] overflow-y-auto pr-1 sm:max-h-none sm:overflow-visible sm:pr-0">
+                {availabilityWeeks.map((week) => (
+                  <div key={week.key} className="rounded-lg border border-primary/10 p-2">
+                    <div className="mb-1 text-xs font-semibold text-text-secondary sm:hidden">
+                      Week of {week.label}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-7 gap-1.5 sm:gap-1">
+                      {week.days.map((day, index) =>
+                        day ? (
+                          <div key={day.date} className="rounded-md border border-primary/10 p-1.5 space-y-1">
+                            <div className="text-xs font-medium text-foreground leading-tight">
+                              {day.weekdayShort}{" "}
+                              <span className="font-normal text-text-secondary">{day.monthDay}</span>
+                            </div>
+                            <div className="space-y-1">
+                              {day.slots.map((slot) => (
+                                <label key={slot} className="flex items-start gap-1.5 cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    name="availability"
+                                    value={`${day.date}|${slot}`}
+                                    className="mt-0.5 h-3.5 w-3.5 text-primary border-input focus:ring-primary rounded"
+                                  />
+                                  <span className="text-[11px] leading-tight text-foreground">
+                                    {slot === "hot"
+                                      ? day.hotLabel
+                                      : slot === "frozen_morning"
+                                        ? "Frozen AM"
+                                        : "Frozen PM"}
+                                  </span>
+                                </label>
+                              ))}
+                            </div>
+                          </div>
+                        ) : (
+                          <div key={`${week.key}-empty-${index}`} className="hidden sm:block" />
+                        )
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+          {state?.errors?.availability && (
             <p className="text-sm text-red-500" role="alert">
-              {state.errors.deliveryDates[0]}
+              {state.errors.availability[0]}
             </p>
           )}
         </fieldset>

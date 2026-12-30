@@ -54,8 +54,22 @@ is never run.
    ```
 5. Make sure no stale dev server is bound to the port:
    ```bash
-   pkill -f "next dev" 2>/dev/null; sleep 1
+   pkill -f "[n]ext dev" 2>/dev/null; sleep 1
    ```
+6. Apply any pending migrations to the **preview** D1 before starting the server:
+   ```bash
+   # Verify the resolved database ID is the preview DB
+   npx wrangler d1 execute purple-fireflies-db-preview --env preview --remote --command "SELECT 1"
+   # Expected ID: dcb6e0de-2d20-40bc-82c3-1ccd96f0a540
+
+   # List migration files added/changed vs origin/main, including untracked files
+   { git diff --name-only origin/main -- migrations/; git ls-files --others --exclude-standard migrations/; } | sort -u
+   ```
+   For each pending migration file, run:
+   ```bash
+   npx wrangler d1 execute purple-fireflies-db-preview --env preview --remote --file migrations/<file>.sql
+   ```
+   Confirm the output shows the preview ID `dcb6e0de-2d20-40bc-82c3-1ccd96f0a540` and `"success": true`, then verify the schema change with a read-only `PRAGMA`/`SELECT`. Preview's `d1_migrations` tracking table is stale (only migrations through `0021` are recorded there; later migrations were applied with `d1 execute`), so do **not** run `wrangler d1 migrations apply` against preview, and do not re-run an `ALTER TABLE` migration that is already reflected in the schema. Never apply preview migrations to production. If a migration is applied while a dev server is already running, restart it afterwards.
 
 ## Start the server
 
@@ -99,7 +113,7 @@ A count matching the preview seed (28 by default) confirms preview data.
 - Local URL (from the log, usually http://localhost:3000 or the next free port)
 - That it is bound to preview D1/KV/R2
 - Reminder that writes during this session affect shared preview data
-- How to stop: `pkill -f "next dev"`
+- How to stop: `pkill -f "[n]ext dev"`
 
 ## Safety
 

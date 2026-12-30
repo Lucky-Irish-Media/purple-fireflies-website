@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { DeliveryDay } from "@/app/lib/delivery-day";
+import type { DeliveryDay, DriverDeliverySlot, FrozenDeliveryWindow } from "@/app/lib/delivery-day";
 import { INTEREST_VALUES, TIME_COMMITMENT_VALUES } from "@/app/lib/volunteer-interests";
 
 export const LoginFormSchema = z.object({
@@ -107,7 +107,14 @@ export const DriverVolunteerSchema = z.object({
   email: z.string().email({ message: "Please enter a valid email." }).trim(),
   phone: z.string().regex(phoneRegex, { message: "Please enter a valid phone number." }).trim(),
   onSignal: z.enum(["yes", "no", "willing"], { message: "Please select an option." }),
-  deliveryDates: z.array(z.string()).min(1, { message: "Please select at least one delivery date." }),
+  availability: z
+    .array(
+      z.object({
+        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: "Please select a valid delivery date." }),
+        slot: z.enum(["hot", "frozen_morning", "frozen_afternoon"], { message: "Please select a valid delivery time." }),
+      }),
+    )
+    .min(1, { message: "Please select at least one date and time slot." }),
   regions: z.array(z.enum(regions)).min(1, { message: "Please select at least one region." }),
   driverLicenseNumber: z.string().optional(),
   licenseState: z.string().optional(),
@@ -124,7 +131,7 @@ export type MealSignupFormState =
   | undefined;
 
 export type DriverVolunteerFormState =
-  | { errors?: { name?: string[]; email?: string[]; phone?: string[]; onSignal?: string[]; deliveryDates?: string[]; regions?: string[]; driverLicenseNumber?: string[]; licenseState?: string[]; vehicle?: string[]; licensePlate?: string[]; emergencyContactName?: string[]; emergencyContactPhone?: string[]; signature?: string[]; waiverAcknowledged?: string[] }; message?: string; selectedDates?: string; accountCreated?: boolean }
+  | { errors?: { name?: string[]; email?: string[]; phone?: string[]; onSignal?: string[]; availability?: string[]; regions?: string[]; driverLicenseNumber?: string[]; licenseState?: string[]; vehicle?: string[]; licensePlate?: string[]; emergencyContactName?: string[]; emergencyContactPhone?: string[]; signature?: string[]; waiverAcknowledged?: string[] }; message?: string; selectedDates?: string; accountCreated?: boolean }
   | undefined;
 
 export const VolunteerInterestSchema = z.object({
@@ -263,6 +270,7 @@ export interface MealSignup {
   bag_number: string | null;
   status: "active" | "out_of_range";
   meal_kind: MealKind;
+  delivery_window: FrozenDeliveryWindow | null;
   created_at: string;
 }
 
@@ -355,6 +363,7 @@ export interface FrozenMealRequestWithDetails extends FrozenMealRequest {
   delivery_date: string | null;
   delivery_day: DeliveryDay | null;
   meal_signup_status: string | null;
+  delivery_window: FrozenDeliveryWindow | null;
 }
 
 export interface BlackoutDeliveryDate {
@@ -370,6 +379,7 @@ export interface DriverVolunteer {
   regions: string;
   delivery_day: DeliveryDay;
   delivery_date: string;
+  delivery_slot: DriverDeliverySlot;
   created_at: string;
 }
 
@@ -456,6 +466,7 @@ export interface DeliverySignupOverview {
   driver_phone: string;
   delivery_day: DeliveryDay;
   delivery_date: string;
+  delivery_slot: DriverDeliverySlot;
   assigned_count: number;
   assigned_recipients: AssignedRecipient[];
 }

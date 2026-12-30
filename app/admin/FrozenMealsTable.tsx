@@ -15,6 +15,7 @@ import {
   getFrozenRequestStatusBadge,
   requesterFilterFn,
 } from "./lib/utils";
+import { formatFrozenWindow } from "@/app/lib/delivery-day";
 import {
   saveFrozenWeekAction,
   toggleFrozenWeekOpenAction,
@@ -476,10 +477,21 @@ function AssignDateModal({
       <p className="text-sm text-text-secondary">
         Assign a delivery date for <strong className="text-foreground">{request.participant_name}</strong> ({request.plate_quantity} frozen plate{request.plate_quantity === 1 ? "" : "s"}, {request.week_label}). Assigning creates a frozen meal signup and sends the confirmation email.
       </p>
-      <div>
-        <label htmlFor="fr-deliveryDate" className="block text-sm font-medium text-foreground mb-1">Delivery Date</label>
-        <input id="fr-deliveryDate" name="deliveryDate" type="date" required className={inputClass} />
-        {state?.errors?.deliveryDate && <p className="mt-1 text-sm text-red-500">{state.errors.deliveryDate[0]}</p>}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label htmlFor="fr-deliveryDate" className="block text-sm font-medium text-foreground mb-1">Delivery Date</label>
+          <input id="fr-deliveryDate" name="deliveryDate" type="date" required className={inputClass} />
+          {state?.errors?.deliveryDate && <p className="mt-1 text-sm text-red-500">{state.errors.deliveryDate[0]}</p>}
+        </div>
+        <div>
+          <label htmlFor="fr-deliveryWindow" className="block text-sm font-medium text-foreground mb-1">Delivery Window</label>
+          <select id="fr-deliveryWindow" name="deliveryWindow" required defaultValue="" className={inputClass}>
+            <option value="" disabled>Select a window</option>
+            <option value="morning">Morning</option>
+            <option value="afternoon">Afternoon</option>
+          </select>
+          {state?.errors?.deliveryWindow && <p className="mt-1 text-sm text-red-500">{state.errors.deliveryWindow[0]}</p>}
+        </div>
       </div>
       {state?.message && !state?.success && (
         <p className="text-sm text-red-500" role="alert">{state.message}</p>
@@ -686,7 +698,12 @@ export default function FrozenMealsTable({
           return (
             <div className="space-y-0.5">
               <div className="text-text-secondary text-sm">{formatDate(request.delivery_date)}</div>
-              {request.delivery_day && <div className="text-xs">{getDeliveryDayBadge(request.delivery_day)}</div>}
+              <div className="text-xs">
+                {request.delivery_day && getDeliveryDayBadge(request.delivery_day)}
+                {request.delivery_window && (
+                  <span className="ml-1 text-text-secondary">{formatFrozenWindow(request.delivery_window)}</span>
+                )}
+              </div>
             </div>
           );
         }
@@ -840,7 +857,7 @@ export default function FrozenMealsTable({
       <div className="space-y-4">
         <div>
           <h3 className="text-lg font-semibold text-foreground">Frozen Meal Requests</h3>
-          <p className="text-sm text-text-secondary">Assigning a date creates a frozen meal signup and sends the confirmation email.</p>
+          <p className="text-sm text-text-secondary">Assigning a date creates a frozen meal signup and sends the confirmation email. Choose the morning or afternoon window so the matching drivers appear in Meal Signups.</p>
         </div>
         <DataTable
           columns={requestColumns}

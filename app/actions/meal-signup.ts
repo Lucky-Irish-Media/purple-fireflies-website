@@ -18,7 +18,7 @@ import {
 import { sendMealSignupConfirmation } from "@/app/lib/email";
 import { ARCHIVED_PROGRAM_MESSAGE, isProgramActive } from "@/app/lib/programs";
 import { checkRateLimit } from "@/app/lib/rate-limit";
-import { isStandardDeliveryDay, getMealsCapForDate, isHolidayClosure } from "@/app/lib/delivery-day";
+import { isStandardDeliveryDay, getMealsCapForDate } from "@/app/lib/delivery-day";
 
 function isFirstWednesday(dateStr: string): boolean {
   const date = new Date(dateStr + "T00:00:00");
@@ -79,16 +79,11 @@ export async function submitMealSignup(
       return { message: "Meal delivery signups are only available on Wednesdays and Thursdays." };
     }
 
-    const holidayDates = data.deliveryDates.filter((d) => isHolidayClosure(d));
-    if (holidayDates.length > 0) {
-      return { message: "Meal delivery is not available on UCM-closed holidays." };
-    }
-
     if (data.deliveryDates.length > 0) {
       const blackoutDates = new Set(await getBlackoutDates());
       const blackedOut = data.deliveryDates.filter((d) => blackoutDates.has(d));
       if (blackedOut.length > 0) {
-        return { message: "Meal delivery is not available on the selected holiday dates. Please choose another date or request frozen meals." };
+        return { message: "Meal delivery is not available on the selected blackout dates. Please choose another date or request frozen meals." };
       }
     }
 
