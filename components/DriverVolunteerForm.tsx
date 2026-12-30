@@ -5,7 +5,7 @@ import { submitDriverVolunteer, checkDriverWaiverStatus } from "@/app/actions/dr
 import type { DriverVolunteerFormState } from "@/app/lib/definitions";
 import { WAIVER_TEXT, WAIVER_CERTIFICATION_BULLETS, WAIVER_VERSION, WAIVER_SOURCE_URL } from "@/app/lib/waiver";
 import { LookupModal } from "@/components/LookupModal";
-import type { SelectableDriverSlot } from "@/app/lib/delivery-day";
+import { isFrozenDriverDayAllowed, type SelectableDriverSlot } from "@/app/lib/delivery-day";
 
 const regions = ["North", "South", "East", "West", "The Plains", "Chauncey", "Glouster/Jacksonville/Trimble"];
 
@@ -50,10 +50,13 @@ function generateAvailabilityWeeks(closedDates: Set<string>, blackoutDates: Set<
         continue;
       }
       const dow = d.getDay();
-      const slots: SelectableDriverSlot[] =
-        dow === 3 || dow === 4
-          ? ["hot", "frozen_morning", "frozen_afternoon"]
-          : ["frozen_morning", "frozen_afternoon"];
+      const slots: SelectableDriverSlot[] = [];
+      if (dow === 3 || dow === 4) slots.push("hot");
+      if (isFrozenDriverDayAllowed(dateStr)) slots.push("frozen_morning", "frozen_afternoon");
+      if (slots.length === 0) {
+        days.push(null);
+        continue;
+      }
       days.push({
         date: dateStr,
         weekdayShort: d.toLocaleDateString("en-US", { weekday: "short" }),
@@ -104,8 +107,9 @@ export function DriverVolunteerForm({ closedDates = [], blackoutDates = [] }: { 
     <div className="max-w-2xl mx-auto">
       <h2 className="mb-6 text-3xl font-bold text-foreground">Driver Volunteer Signup</h2>
       <p className="mb-8 text-lg text-text-secondary">
-        Volunteer to deliver hot meals on Wednesdays and Thursdays, or frozen meals any day in the morning or
-        afternoon. Signup is open for a rolling 30 days. Select every date and time window you are available to drive.
+        Volunteer to deliver hot meals on Wednesdays and Thursdays, or frozen meals Monday, Tuesday, Thursday,
+        Friday, and Sunday in the morning or afternoon. Signup is open for a rolling 30 days. Select every date
+        and time window you are available to drive.
       </p>
 
       <p className="mb-8">
@@ -236,7 +240,8 @@ export function DriverVolunteerForm({ closedDates = [], blackoutDates = [] }: { 
           </legend>
           <p className="text-sm text-text-secondary">
             Select every date and time window you can drive in the next 30 days. Hot meals run Wednesdays at
-            12:00 PM and Thursdays at 5:00 PM. Frozen meals can be delivered any day, morning or afternoon.
+            12:00 PM and Thursdays at 5:00 PM. Frozen meals can be delivered Monday, Tuesday, Thursday, Friday,
+            and Sunday, morning or afternoon.
           </p>
           {availabilityWeeks.length === 0 ? (
             <div className="rounded-lg bg-amber-50 p-4 text-amber-700" role="note">

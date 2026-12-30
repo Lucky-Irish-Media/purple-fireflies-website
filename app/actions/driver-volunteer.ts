@@ -74,7 +74,11 @@ export async function submitDriverVolunteer(
 
     const invalidSlotDate = availability.find((item) => !isDriverSlotAllowedOnDate(item.date, item.slot));
     if (invalidSlotDate) {
-      return { message: "Hot meal deliveries are only available on Wednesdays and Thursdays." };
+      return {
+        message: invalidSlotDate.slot === "hot"
+          ? "Hot meal deliveries are only available on Wednesdays and Thursdays."
+          : "Frozen meal driver signups are not available on Wednesdays or Saturdays.",
+      };
     }
 
     const blackoutDates = new Set(await getBlackoutDates());

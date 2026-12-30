@@ -111,11 +111,18 @@ export function getFrozenSlotForWindow(window: FrozenDeliveryWindow): Selectable
   return window === "morning" ? "frozen_morning" : "frozen_afternoon";
 }
 
-// Hot slots are only offered on Wednesday/Thursday. Frozen slots are allowed
-// every day. Admin/legacy 'any' rows still cover every day.
+// Hot slots are only offered on Wednesday/Thursday. Frozen driver slots run
+// Monday, Tuesday, Thursday, Friday, and Sunday (not Wednesday or Saturday).
+// Admin/legacy 'any' rows still cover every day.
+export function isFrozenDriverDayAllowed(dateStr: string): boolean {
+  const day = getDeliveryDay(dateStr);
+  return day !== "wednesday" && day !== "saturday";
+}
+
 export function isDriverSlotAllowedOnDate(dateStr: string, slot: DriverDeliverySlot): boolean {
+  if (slot === "any") return true;
   if (slot === "hot") return isStandardDeliveryDay(dateStr);
-  return true;
+  return isFrozenDriverDayAllowed(dateStr);
 }
 
 // Driver availability matches a meal signup when the driver signed up for the

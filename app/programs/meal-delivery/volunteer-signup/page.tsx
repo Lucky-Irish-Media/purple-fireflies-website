@@ -18,8 +18,8 @@ export default async function VolunteerSignupPage() {
       <div className="space-y-6 text-lg text-text-secondary">
         <p>
           Help deliver meals to those who can&apos;t get to town. We need volunteer drivers for hot meal runs on
-          Wednesdays and Thursdays, and frozen meal deliveries on any day in the morning or afternoon, to pick up
-          meals in Athens and deliver them to surrounding communities.
+          Wednesdays and Thursdays, and frozen meal deliveries Monday, Tuesday, Thursday, Friday, and Sunday in the
+          morning or afternoon, to pick up meals in Athens and deliver them to surrounding communities.
         </p>
 
         <p>
