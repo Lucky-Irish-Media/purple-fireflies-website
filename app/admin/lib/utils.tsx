@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 export function formatDate(isoDate: string): string {
   if (!isoDate) return "—";
   const [year, month, day] = isoDate.split("-");
@@ -276,6 +278,38 @@ export function getMealKindBadge(mealKind: string | null | undefined) {
       Frozen
     </span>
   );
+}
+
+export function getMealCountBadge(label: string, quantity: number, color: "teal" | "green" | "indigo") {
+  const styles = {
+    teal: "bg-teal-100 text-teal-800",
+    green: "bg-green-100 text-green-800",
+    indigo: "bg-indigo-100 text-indigo-800",
+  };
+  return (
+    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${styles[color]}`}>
+      {label} {quantity}
+    </span>
+  );
+}
+
+export function getMealQuantityBadges(
+  mealKind: string | null | undefined,
+  regularQuantity: number,
+  veganQuantity: number
+) {
+  if (mealKind === "frozen") {
+    return (
+      <div className="flex flex-wrap items-center gap-1.5">
+        {getMealCountBadge("Frozen", regularQuantity, "teal")}
+      </div>
+    );
+  }
+  const badges: ReactNode[] = [];
+  if (regularQuantity > 0) badges.push(getMealCountBadge("Regular", regularQuantity, "indigo"));
+  if (veganQuantity > 0) badges.push(getMealCountBadge("Vegan / GF", veganQuantity, "green"));
+  if (badges.length === 0) return <span className="text-foreground font-medium">—</span>;
+  return <div className="flex flex-wrap items-center gap-1.5">{badges}</div>;
 }
 
 export function getFrozenRequestStatusBadge(status: string) {
