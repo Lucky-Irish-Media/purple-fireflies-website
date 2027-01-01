@@ -280,9 +280,9 @@ export function getMealKindBadge(mealKind: string | null | undefined) {
   );
 }
 
-export function getMealCountBadge(label: string, quantity: number, color: "blue" | "green" | "indigo") {
+export function getMealCountBadge(label: string, quantity: number, color: "teal" | "green" | "indigo") {
   const styles = {
-    blue: "bg-blue-100 text-blue-800",
+    teal: "bg-teal-100 text-teal-800",
     green: "bg-green-100 text-green-800",
     indigo: "bg-indigo-100 text-indigo-800",
   };
@@ -306,7 +306,7 @@ export function getMealQuantityBadges(
     );
   }
   const badges: ReactNode[] = [];
-  if (regularQuantity > 0) badges.push(getMealCountBadge("Regular", regularQuantity, "blue"));
+  if (regularQuantity > 0) badges.push(getMealCountBadge("Regular", regularQuantity, "teal"));
   if (veganQuantity > 0) badges.push(getMealCountBadge("Vegan / GF", veganQuantity, "green"));
   if (badges.length === 0) return <span className="text-foreground font-medium">—</span>;
   return <div className="flex flex-wrap items-center gap-1.5">{badges}</div>;
