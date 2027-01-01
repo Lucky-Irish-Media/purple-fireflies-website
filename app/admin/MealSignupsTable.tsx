@@ -10,7 +10,7 @@ import { updateMealSignupFieldAction } from "@/app/actions/admin-meal-signup";
 import { createMealSignupAction, updateMealSignupAction, duplicateMealSignupAction, updateMealSignupStatusAction, deleteMealSignupAction, getMealSignupsByDateRangeAction, type AdminMealSignupActionState } from "@/app/actions/admin-meal-signup";
 import { DataTable } from "./components/DataTable";
 import { Modal } from "./components/Modal";
-import { formatDate, formatPhone, formatDateTime, getContactMethodBadge, getDeliveryDayBadge, getDeliveryStatusBadge, getMealKindBadge, DeliveryDateFilter, deliveryDateFilterFn, requesterFilterFn, mealsFilterFn, todayLocal } from "./lib/utils";
+import { formatDate, formatPhone, formatDateTime, getContactMethodBadge, getDeliveryDayBadge, getDeliveryStatusBadge, getMealQuantityBadges, DeliveryDateFilter, deliveryDateFilterFn, requesterFilterFn, mealsFilterFn, todayLocal } from "./lib/utils";
 import { getMealsCapForDate, driverSlotMatchesMealSignup, formatDriverSlotShort, formatFrozenWindow } from "@/app/lib/delivery-day";
 import { createColumnHelper, type ColumnDef, filterFns } from "@tanstack/react-table";
 
@@ -640,20 +640,7 @@ export default function MealSignupsTable({
       meta: { filterComponent: MealsFilter },
       cell: (info) => {
         const r = info.row.original;
-        if (r.meal_kind === "frozen") {
-          return (
-            <div className="flex items-center gap-2">
-              {getMealKindBadge(r.meal_kind)}
-              <span className="text-foreground font-medium">{r.regular_quantity} frozen plates</span>
-            </div>
-          );
-        }
-        const parts: string[] = [];
-        if (r.regular_quantity > 0) parts.push(`${r.regular_quantity} Regular`);
-        if (r.vegan_quantity > 0) parts.push(`${r.vegan_quantity} Vegan`);
-        return (
-          <span className="text-foreground font-medium">{parts.join(" / ") || "—"}</span>
-        );
+        return getMealQuantityBadges(r.meal_kind, r.regular_quantity, r.vegan_quantity);
       },
     }),
     columnHelper.accessor((row) => row.participant_contact_method, {
