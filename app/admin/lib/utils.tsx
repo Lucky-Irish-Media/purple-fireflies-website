@@ -301,12 +301,12 @@ export function getMealQuantityBadges(
   if (mealKind === "frozen") {
     return (
       <div className="flex flex-wrap items-center gap-1.5">
-        {getMealCountBadge("Frozen", regularQuantity, "indigo")}
+        {getMealCountBadge("Frozen", regularQuantity, "teal")}
       </div>
     );
   }
   const badges: ReactNode[] = [];
-  if (regularQuantity > 0) badges.push(getMealCountBadge("Regular", regularQuantity, "teal"));
+  if (regularQuantity > 0) badges.push(getMealCountBadge("Regular", regularQuantity, "indigo"));
   if (veganQuantity > 0) badges.push(getMealCountBadge("Vegan / GF", veganQuantity, "green"));
   if (badges.length === 0) return <span className="text-foreground font-medium">—</span>;
   return <div className="flex flex-wrap items-center gap-1.5">{badges}</div>;
